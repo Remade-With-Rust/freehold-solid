@@ -241,7 +241,11 @@ fn png_image(bytes: &[u8], budget: usize, encoded_capacity: usize) -> Result<Raw
     let estimate = dimensions(info.width, info.height, encoded_capacity, budget)?;
     let source_bits = info.bit_depth as u8;
     let before = png_metadata(info)?;
-    let length = reader.output_buffer_size().ok_or_else(|| invalid("PNG decoded storage overflow"))?;
+    // rusty_png's output_buffer_size multiplies unchecked; size it here with a checked product.
+    let length = reader
+        .output_line_size(size[0])
+        .checked_mul(size[1] as usize)
+        .ok_or_else(|| invalid("PNG decoded storage overflow"))?;
     if length > 32 * 1024 * 1024 {
         return Err(invalid("PNG decoded samples exceed 32 MiB"));
     }

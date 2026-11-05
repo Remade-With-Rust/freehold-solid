@@ -17,10 +17,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::io::{Cursor, Read, Write};
 
-use quick_xml::Reader;
-use quick_xml::events::{BytesStart, Event};
 use solidcraft_geom::Vec3;
 
+use crate::xml::{self, XmlEvent};
 use crate::{IoError, Result};
 
 /// Largest 3MF file we read.
@@ -403,17 +402,8 @@ fn read_entry(zip: &mut zip::ZipArchive<Cursor<&[u8]>>, idx: usize, name: &str, 
     Ok((out.len() as u64 <= limit).then_some(out))
 }
 
-fn attrs(e: &BytesStart) -> HashMap<String, String> {
-    let mut m = HashMap::new();
-    for a in e.attributes().flatten() {
-        let k = String::from_utf8_lossy(a.key.local_name().as_ref()).to_string();
-        let v = a
-            .normalized_value(quick_xml::XmlVersion::Implicit1_0)
-            .map(|v| v.to_string())
-            .unwrap_or_else(|_| String::from_utf8_lossy(&a.value).to_string());
-        m.insert(k, v);
-    }
-    m
+fn attrs(e: &xml::Element) -> HashMap<String, String> {
+    e.attrs.iter().cloned().collect()
 }
 
 /// Row-vector affine transform `[m00 m01 m02 m10 … m32]` (3MF order).
@@ -537,9 +527,7 @@ fn part_name(a: &HashMap<String, String>) -> Option<PartName> {
 /// Model part `xml`. Only the `root` model's build items are read: the spec has readers ignore
 /// the build sections of the other parts (slicers leave them empty or point them anywhere).
 fn parse_model(xml: &[u8], root: bool) -> Result<Model> {
-    let mut rd = Reader::from_reader(xml);
-    rd.config_mut().trim_text(true);
-    let mut buf = Vec::new();
+    let events = xml::events(xml).map_err(|e| IoError::Invalid(format!("3MF model XML: {e}")))?;
     let mut m = Model::default();
     let mut unit = 1.0;
     let mut depth = 0usize;
@@ -547,30 +535,24 @@ fn parse_model(xml: &[u8], root: bool) -> Result<Model> {
     let mut cur_mat: Option<u32> = None;
     let mut elements = 0usize;
     let mut seen_model = false;
-    loop {
-        let ev = rd.read_event_into(&mut buf).map_err(|e| IoError::Invalid(format!("3MF model XML: {e}")))?;
-        let (e, empty) = match &ev {
-            Event::Start(e) => (Some(e.clone()), false),
-            Event::Empty(e) => (Some(e.clone()), true),
-            Event::End(end) => {
+    for ev in events {
+        let (e, empty) = match ev {
+            XmlEvent::Start(e) => (e, false),
+            XmlEvent::Empty(e) => (e, true),
+            XmlEvent::End(end) => {
                 depth = depth.saturating_sub(1);
-                match end.local_name().as_ref() {
-                    b"object" => {
+                match end.as_str() {
+                    "object" => {
                         if let Some((id, o)) = cur.take() {
                             m.objects.insert(id, o);
                         }
                     }
-                    b"basematerials" => cur_mat = None,
+                    "basematerials" => cur_mat = None,
                     _ => {}
                 }
-                (None, false)
+                continue;
             }
-            Event::Eof => break,
-            _ => (None, false),
-        };
-        let Some(e) = e else {
-            buf.clear();
-            continue;
+            XmlEvent::Text(_) => continue,
         };
         if !empty {
             depth += 1;
@@ -585,7 +567,7 @@ fn parse_model(xml: &[u8], root: bool) -> Result<Model> {
         let a = attrs(&e);
         let num = |k: &str| a.get(k).and_then(|v| v.trim().parse::<f64>().ok()).filter(|v| v.is_finite());
         let id = |k: &str| a.get(k).and_then(|v| v.trim().parse::<u32>().ok());
-        match e.local_name().as_ref() {
+        match e.name.as_bytes() {
             b"model" => {
                 seen_model = true;
                 if let Some(u) = a.get("unit") {
@@ -644,7 +626,6 @@ fn parse_model(xml: &[u8], root: bool) -> Result<Model> {
             }
             _ => {}
         }
-        buf.clear();
     }
     if !seen_model {
         return bad("no <model> element");
@@ -772,23 +753,19 @@ pub fn read_3mf(bytes: &[u8]) -> Result<(Vec<MeshObject>, Vec<String>)> {
     // The model part named by the package relationships, else the usual name.
     let mut root = "3D/3dmodel.model".to_string();
     if let Some(rels) = read_part(&mut zip, "_rels/.rels")? {
-        let mut rd = Reader::from_reader(rels.as_slice());
-        let mut buf = Vec::new();
-        loop {
-            match rd.read_event_into(&mut buf) {
-                Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.local_name().as_ref() == b"Relationship" => {
-                    let a = attrs(&e);
-                    if a.get("Type").is_some_and(|t| t.ends_with("/3dmodel"))
-                        && let Some(t) = a.get("Target")
-                    {
-                        root = t.trim_start_matches('/').to_string();
-                        break;
-                    }
+        // Unreadable relationships leave the usual name, as before.
+        for ev in xml::events(&rels).unwrap_or_default() {
+            if let XmlEvent::Start(e) | XmlEvent::Empty(e) = ev
+                && e.name == "Relationship"
+            {
+                let a = attrs(&e);
+                if a.get("Type").is_some_and(|t| t.ends_with("/3dmodel"))
+                    && let Some(t) = a.get("Target")
+                {
+                    root = t.trim_start_matches('/').to_string();
+                    break;
                 }
-                Ok(Event::Eof) | Err(_) => break,
-                _ => {}
             }
-            buf.clear();
         }
     }
     let xml = read_part(&mut zip, &root)?.ok_or_else(|| IoError::Invalid(format!("3MF: no model part `{root}`")))?;
@@ -1269,17 +1246,13 @@ pub(crate) mod tests {
         for part in ["[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model"] {
             let data = read_part(&mut zip, part).unwrap().unwrap();
             // Every part parses as XML to the end.
-            let mut rd = Reader::from_reader(data.as_slice());
-            let mut buf = Vec::new();
             let mut depth = 0i32;
-            loop {
-                match rd.read_event_into(&mut buf).unwrap() {
-                    Event::Start(_) => depth += 1,
-                    Event::End(_) => depth -= 1,
-                    Event::Eof => break,
+            for ev in xml::events(&data).unwrap() {
+                match ev {
+                    XmlEvent::Start(_) => depth += 1,
+                    XmlEvent::End(_) => depth -= 1,
                     _ => {}
                 }
-                buf.clear();
             }
             assert_eq!(depth, 0, "{part}");
         }

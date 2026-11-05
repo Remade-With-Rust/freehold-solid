@@ -17,8 +17,7 @@ use std::time::{Duration, Instant};
 use egui::Context;
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 use hidapi::{DeviceInfo, HidApi};
-use quick_xml::Reader;
-use quick_xml::events::Event;
+use solidcraft_io::xml::{self, XmlEvent};
 use solidcraft_space_mouse::Layout;
 use solidcraft_ui_egui::SolveApp;
 #[cfg(target_os = "linux")]
@@ -88,26 +87,22 @@ fn axis_index(name: &str) -> Option<usize> {
 /// 3DxWare stores the active KMJ application's axis selection, swapping, inversion and speed in
 /// `%APPDATA%/3Dconnexion/3DxWare/Cfg/<app>-KMJ.xml`. Direct HID reads bypass the driver, so apply
 /// that profile explicitly when it exists. Unknown or incomplete fields retain the raw HID axis.
-fn parse_driver_mapping(xml: &[u8]) -> Option<DriverMapping> {
-    let mut reader = Reader::from_reader(xml);
-    reader.config_mut().trim_text(true);
-    let mut buf = Vec::new();
+fn parse_driver_mapping(bytes: &[u8]) -> Option<DriverMapping> {
     let mut mapping = DriverMapping::default();
     let mut axis: Option<ProfileAxis> = None;
     let mut part = None;
     let mut field = Vec::new();
     let mut found = false;
-    loop {
-        match reader.read_event_into(&mut buf).ok()? {
-            Event::Start(start) => match start.local_name().as_ref() {
+    for ev in xml::events(bytes).ok()? {
+        match ev {
+            XmlEvent::Start(start) => match start.name.as_bytes() {
                 b"Axis" => axis = Some(ProfileAxis { enabled: true, scale: 1.0, ..Default::default() }),
                 b"Input" => part = Some(ProfilePart::Input),
                 b"Output" => part = Some(ProfilePart::Output),
                 name @ (b"ActionID" | b"Enabled" | b"Reversed" | b"Scale" | b"OverallScale") => field = name.to_vec(),
                 _ => {}
             },
-            Event::Text(text) => {
-                let value = String::from_utf8_lossy(text.as_ref());
+            XmlEvent::Text(value) => {
                 match field.as_slice() {
                     b"ActionID" => {
                         if let Some(current) = axis.as_mut() {
@@ -146,7 +141,7 @@ fn parse_driver_mapping(xml: &[u8]) -> Option<DriverMapping> {
                     _ => {}
                 }
             }
-            Event::End(end) => match end.local_name().as_ref() {
+            XmlEvent::End(end) => match end.as_bytes() {
                 b"Axis" => {
                     if let Some(current) = axis.take()
                         && let (Some(input), Some(output)) = (current.input, current.output)
@@ -159,10 +154,8 @@ fn parse_driver_mapping(xml: &[u8]) -> Option<DriverMapping> {
                 b"ActionID" | b"Enabled" | b"Reversed" | b"Scale" | b"OverallScale" => field.clear(),
                 _ => {}
             },
-            Event::Eof => break,
-            _ => {}
+            XmlEvent::Empty(_) => {}
         }
-        buf.clear();
     }
     found.then_some(mapping)
 }

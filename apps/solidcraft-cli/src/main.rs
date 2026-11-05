@@ -23,6 +23,11 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
+/// rusty_alloc (Remade With Rust: mimalloc's design in safe-interface Rust, MIT) serves every
+/// allocation. Declared here, in the binary, never in a library: a program has one.
+#[global_allocator]
+static GLOBAL: rusty_alloc_api::RustyAlloc = rusty_alloc_api::RustyAlloc;
+
 mod bench_agent;
 mod crashes;
 mod fuzz;

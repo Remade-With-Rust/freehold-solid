@@ -27,6 +27,7 @@ mod svg;
 mod threemf;
 pub mod urdf;
 pub mod vfs;
+pub mod xml;
 
 pub use dxf::{read_dxf, write_dxf};
 pub use dxf_out::{DxfEntity, DxfLayer, DxfLinetype, DxfShape, loop_shapes, seg_shape, write_dxf_drawing};

@@ -3,9 +3,9 @@
 //! units are CSS pixels (1/96 in) unless the root's `width`/`height` carry units with a
 //! `viewBox`; y is flipped so the drawing reads upright in the sketch.
 
-use quick_xml::Reader;
-use quick_xml::events::{BytesStart, Event};
 use solidcraft_geom::Vec2;
+
+use crate::xml::{self, XmlEvent};
 
 use crate::sketch2d::{Geom2, MAX_DRAWING_BYTES, MAX_ENTITIES};
 use crate::{IoError, Result};
@@ -107,20 +107,6 @@ fn parse_transform(s: &str) -> Tf {
         t = t.mul(m);
     }
     t
-}
-
-fn attrs(e: &BytesStart) -> Vec<(String, String)> {
-    e.attributes()
-        .flatten()
-        .map(|a| {
-            let k = String::from_utf8_lossy(a.key.local_name().as_ref()).to_string();
-            let v = a
-                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
-                .map(|v| v.to_string())
-                .unwrap_or_else(|_| String::from_utf8_lossy(&a.value).to_string());
-            (k, v)
-        })
-        .collect()
 }
 
 fn attr<'a>(a: &'a [(String, String)], k: &str) -> Option<&'a str> {
@@ -387,45 +373,31 @@ pub fn read_svg(text: &str) -> Result<Vec<Geom2>> {
     if text.len() > MAX_DRAWING_BYTES {
         return Err(IoError::Invalid("the SVG file is too large".into()));
     }
-    let mut rd = Reader::from_reader(text.as_bytes());
-    rd.config_mut().trim_text(true);
-    let mut buf = Vec::new();
+    let events = xml::events(text.as_bytes()).map_err(|e| IoError::Invalid(format!("SVG: {e}")))?;
     let mut stack: Vec<Tf> = Vec::new();
     let mut out = Out { g: Vec::new() };
     let mut root: Option<Tf> = None;
     let mut pending_text: Option<(Tf, Vec2, f64)> = None;
-    loop {
-        let ev = rd.read_event_into(&mut buf).map_err(|e| IoError::Invalid(format!("SVG: {e}")))?;
-        let (e, empty) = match &ev {
-            Event::Start(e) => (Some(e.clone()), false),
-            Event::Empty(e) => (Some(e.clone()), true),
-            Event::End(_) => {
+    for ev in events {
+        let (e, empty) = match ev {
+            XmlEvent::Start(e) => (e, false),
+            XmlEvent::Empty(e) => (e, true),
+            XmlEvent::End(_) => {
                 stack.pop();
-                buf.clear();
                 continue;
             }
-            Event::Text(tx) => {
+            XmlEvent::Text(s) => {
                 if let Some((tf, at, h)) = pending_text.take() {
-                    let s = String::from_utf8_lossy(tx.as_ref()).trim().to_string();
-                    if !s.is_empty() {
-                        let k = tf.uniform().unwrap_or(1.0);
-                        let dir = tf.vec(Vec2::X);
-                        out.push(Geom2::Text { text: s, at: tf.apply(at), height: h * 0.7 * k, angle: dir.angle() })?;
-                    }
+                    let k = tf.uniform().unwrap_or(1.0);
+                    let dir = tf.vec(Vec2::X);
+                    out.push(Geom2::Text { text: s, at: tf.apply(at), height: h * 0.7 * k, angle: dir.angle() })?;
                 }
-                buf.clear();
                 continue;
             }
-            Event::Eof => break,
-            _ => (None, false),
         };
-        let Some(e) = e else {
-            buf.clear();
-            continue;
-        };
-        let a = attrs(&e);
+        let a = e.attrs;
         let parent = stack.last().copied().or(root).unwrap_or(Tf::ID);
-        let name = String::from_utf8_lossy(e.local_name().as_ref()).to_string();
+        let name = e.name;
         let mut tf = match attr(&a, "transform") {
             Some(s) => parent.mul(parse_transform(s)),
             None => parent,
@@ -489,7 +461,6 @@ pub fn read_svg(text: &str) -> Result<Vec<Geom2>> {
                 return Err(IoError::Invalid("SVG nested too deeply".into()));
             }
         }
-        buf.clear();
     }
     Ok(out.g)
 }

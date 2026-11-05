@@ -22,6 +22,8 @@ neg_cmp_op_on_partial_ord = "allow"
 
 [dependencies]
 solidcraft-engine = { workspace = true }
+# rusty_alloc as the global allocator (src/main.rs).
+rusty_alloc-api = { workspace = true }
 solidcraft-ui-egui = { workspace = true }
 solidcraft-space-mouse = { workspace = true }
 eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit", "wayland", "x11", "links"] }
@@ -42,7 +44,8 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 keyring = { version = "3.6", default-features = false, features = ["apple-native", "windows-native", "async-secret-service", "async-io", "crypto-rust"] }
 
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]
-quick-xml = { workspace = true }
+# space_mouse.rs reads the 3Dconnexion settings XML through solidcraft_io::xml (rusty_xml).
+solidcraft-io = { workspace = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 hidapi = { version = "2.6.7", default-features = false, features = ["windows-native"] }

@@ -678,7 +678,7 @@ fn xyz_rpy(m: &Mat) -> (Vec3, Vec3) {
 }
 
 fn attr(s: &str) -> String {
-    quick_xml::escape::escape(s).into_owned()
+    crate::xml::escape(s)
 }
 
 fn num(x: f64) -> String {
@@ -790,7 +790,7 @@ mod tests {
 
     use std::f64::consts::FRAC_PI_2;
 
-    use quick_xml::events::Event;
+    use crate::xml::{self, XmlEvent};
 
     /// Rotations that stress the decomposition: general ones, gimbal lock (pitch ±90°, which a
     /// hinge whose axis lies along x gives) and next to it.
@@ -853,29 +853,16 @@ mod tests {
             });
         }
         let xml = write_xml(&model, "r", &UrdfOptions::default());
-        let mut reader = quick_xml::Reader::from_str(&xml);
         let mut origins = Vec::new();
-        loop {
-            match reader.read_event() {
-                Ok(Event::Empty(e)) if e.local_name().as_ref() == b"origin" => {
-                    let triple = |key: &[u8]| -> Vec3 {
-                        let v: Vec<f64> = e
-                            .attributes()
-                            .flatten()
-                            .find(|a| a.key.local_name().as_ref() == key)
-                            .map(|a| String::from_utf8_lossy(&a.value).split_whitespace().filter_map(|x| x.parse().ok()).collect())
-                            .unwrap_or_default();
-                        Vec3::new(
-                            v.first().copied().unwrap_or(f64::NAN),
-                            v.get(1).copied().unwrap_or(f64::NAN),
-                            v.get(2).copied().unwrap_or(f64::NAN),
-                        )
-                    };
-                    origins.push(compose(triple(b"xyz"), triple(b"rpy")));
-                }
-                Ok(Event::Eof) => break,
-                Err(e) => panic!("{e}"),
-                _ => {}
+        for ev in xml::events(xml.as_bytes()).unwrap() {
+            if let XmlEvent::Empty(e) = ev
+                && e.name == "origin"
+            {
+                let triple = |key: &str| -> Vec3 {
+                    let v: Vec<f64> = e.attr(key).map(|s| s.split_whitespace().filter_map(|x| x.parse().ok()).collect()).unwrap_or_default();
+                    Vec3::new(v.first().copied().unwrap_or(f64::NAN), v.get(1).copied().unwrap_or(f64::NAN), v.get(2).copied().unwrap_or(f64::NAN))
+                };
+                origins.push(compose(triple("xyz"), triple("rpy")));
             }
         }
         // Each link writes its visual's and collision's origin, then each joint its own.
