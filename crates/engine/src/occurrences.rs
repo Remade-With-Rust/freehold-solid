@@ -381,6 +381,18 @@ impl Session {
         }
         std::borrow::Cow::Owned(doc)
     }
+
+    /// The document with the design's own uncaptured moves applied: [`Session::placed_document`]
+    /// without an exploded view shown, whose placements are display only, for what works a new
+    /// placement out from the design's placements. (Backported with #12580 from upstream's
+    /// `design_document`; in 0.30.1 an exploded view is shown exactly when the pending moves are
+    /// its moves, see `cmd::motion::shows_exploded_view`.)
+    pub fn design_document(&self) -> std::borrow::Cow<'_, solidcraft_doc::Document> {
+        if crate::cmd::motion::shows_exploded_view(self) {
+            return std::borrow::Cow::Borrowed(&self.doc);
+        }
+        self.placed_document()
+    }
     /// Resolve only the supplied path, never an exponentially expanded assembly. The placement
     /// index answers from lookups; the plain walk stays as the fallback and the error reporter.
     pub fn occurrence_placement(&self, path: &[u64]) -> Result<OccurrencePlacement> {
