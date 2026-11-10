@@ -787,6 +787,58 @@ fn empty_boolean_targets_without_overlap_keep_plain_message() {
     }
 }
 
+/// A box of `size` at `corner`, made with `operation`.
+fn cube(doc: &mut Document, corner: Vec3, size: [f64; 3], operation: Operation) -> u64 {
+    let [length, width, height] = size.map(|x| Expr::new(x.to_string()));
+    doc.add_feature(FeatureKind::Box { corner: point_expr(corner), length, width, height, operation }, None).unwrap()
+}
+
+/// A Combine whose tool is made by a suppressed feature builds from the other tools and says the
+/// tool is left out, instead of failing with "unknown body" (#13474).
+#[test]
+fn a_combine_leaves_out_a_tool_whose_feature_is_suppressed() {
+    let mut doc = Document::new("suppressed tool");
+    cube(&mut doc, Vec3::ZERO, [10.0; 3], Operation::NewBody);
+    cube(&mut doc, Vec3::new(20.0, 0.0, 0.0), [10.0; 3], Operation::NewBody);
+    let third = cube(&mut doc, Vec3::new(40.0, 0.0, 0.0), [10.0; 3], Operation::NewBody);
+    let join = doc
+        .add_feature(
+            FeatureKind::Combine {
+                target: "Body1".into(),
+                tools: vec!["Body2".into(), "Body3".into()],
+                operation: Operation::Join,
+                keep_tools: false,
+            },
+            None,
+        )
+        .unwrap();
+    // The name is stored on the feature as soon as its body has it (`Session::pin_body_names`).
+    let f = doc.feature_mut(third).unwrap();
+    f.body_names = vec!["Body3".into()];
+    f.suppressed = true;
+    let mut m = Model::new();
+    m.evaluate(&doc);
+    let r = m.result(join).unwrap();
+    assert!(r.error.is_none(), "{:?}", r.error);
+    assert!(r.warning.as_deref().is_some_and(|w| w.contains("`Body3`") && w.contains("suppressed")), "{:?}", r.warning);
+    let bodies: Vec<(String, f64)> = m.state().bodies.iter().map(|b| (b.name.clone(), measure(&b.body).unwrap().volume)).collect();
+    assert_eq!(bodies.len(), 1, "{bodies:?}");
+    assert!(rel(bodies[0].1, 2000.0) < 1e-6, "{bodies:?}");
+    // A tool that no feature makes is still an error.
+    doc.feature_mut(third).unwrap().body_names.clear();
+    let mut m = Model::new();
+    m.evaluate(&doc);
+    assert!(m.result(join).unwrap().error.as_deref().is_some_and(|e| e.contains("unknown body")), "{:?}", m.result(join).unwrap().error);
+    // So is one that only a suppressed feature after the Combine would make.
+    let later = cube(&mut doc, Vec3::new(60.0, 0.0, 0.0), [10.0; 3], Operation::NewBody);
+    let f = doc.feature_mut(later).unwrap();
+    f.body_names = vec!["Body3".into()];
+    f.suppressed = true;
+    let mut m = Model::new();
+    m.evaluate(&doc);
+    assert!(m.result(join).unwrap().error.as_deref().is_some_and(|e| e.contains("unknown body")), "{:?}", m.result(join).unwrap().error);
+}
+
 #[test]
 fn timeline_group_legacy_json_omits_empty_joint_membership() {
     let old = serde_json::json!({"id":100, "name":"Folder", "parent":null, "features":[]});
