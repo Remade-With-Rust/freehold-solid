@@ -26,6 +26,18 @@ impl Markers {
     }
 }
 
+/// CRC-32 as PNG defines it (ISO-HDLC).
+fn crc32(data: &[u8]) -> u32 {
+    let mut c = !0u32;
+    for &b in data {
+        c ^= u32::from(b);
+        for _ in 0..8 {
+            c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+        }
+    }
+    !c
+}
+
 pub(super) fn read(bytes: &[u8]) -> Result<Markers> {
     if bytes.get(..8) != Some(b"\x89PNG\r\n\x1a\n") {
         return Err(invalid("invalid PNG signature"));
@@ -42,6 +54,12 @@ pub(super) fn read(bytes: &[u8]) -> Result<Markers> {
         let end = header_end.checked_add(length).and_then(|v| v.checked_add(4)).ok_or_else(|| invalid("PNG chunk size overflow"))?;
         if end > bytes.len() {
             return Err(invalid("truncated PNG chunk"));
+        }
+        // Every chunk's checksum, as png 0.18 checked it: rusty_png doesn't check ancillary chunks,
+        // and a damaged colour chunk must refuse the texture, not drop out of it.
+        let stored = bytes.get(end - 4..end).and_then(|v| <[u8; 4]>::try_from(v).ok()).map(u32::from_be_bytes).ok_or_else(|| invalid("truncated PNG chunk"))?;
+        if crc32(bytes.get(offset + 4..end - 4).unwrap_or_default()) != stored {
+            return Err(invalid("PNG chunk checksum mismatch"));
         }
         if let Some(index) = SEMANTIC.iter().position(|tag| tag == kind) {
             let seen = markers.get_mut(index).ok_or_else(|| invalid("PNG metadata index overflow"))?;
