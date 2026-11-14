@@ -44,7 +44,7 @@ impl Drop for Scratch {
 }
 
 fn cli() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_solidcraft-cli"))
+    Command::new(env!("CARGO_BIN_EXE_freehold-solid-cli"))
 }
 
 fn json_output(output: Output) -> Value {
@@ -145,7 +145,7 @@ fn eval_and_inspect_reject_invalid_options_before_script_execution_or_reporting(
 #[test]
 fn cli_loads_both_design_encodings_by_contents() {
     let dir = Scratch::new();
-    for extension in ["sc", "solidcraft", "solvecraft", "json"] {
+    for extension in ["free-solid", "sc", "solidcraft", "solvecraft", "json"] {
         let saved = dir.0.join(format!("box.{extension}"));
         json_output(cli().arg("run").arg(dir.script()).arg("--save").arg(&saved).output().unwrap());
         let bytes = std::fs::read(&saved).unwrap();
@@ -179,7 +179,7 @@ fn unknown_pending_concepts_preserve_the_open_design_and_output_files() {
             let undo = session.undo.len();
             let dirty = session.is_dirty();
             let err = session.execute("doc.open", &json!({"path": source})).unwrap_err().to_string();
-            assert!(err.contains("experimental-card") && err.contains("update SolidCraft"), "{err}");
+            assert!(err.contains("experimental-card") && err.contains("update Freehold Solid"), "{err}");
             assert_eq!(session.doc, original);
             assert_eq!(session.path, original_path);
             assert_eq!(session.undo.len(), undo);
@@ -195,7 +195,7 @@ fn unknown_pending_concepts_preserve_the_open_design_and_output_files() {
                 let output = cli().args(["run", "--in"]).arg(&source).arg("--save").arg(&destination).output().unwrap();
                 assert_eq!(output.status.code(), Some(1));
                 let error = String::from_utf8_lossy(&output.stderr);
-                assert!(error.contains("experimental-card") && error.contains("update SolidCraft"), "{error}");
+                assert!(error.contains("experimental-card") && error.contains("update Freehold Solid"), "{error}");
                 if existing {
                     assert_eq!(std::fs::read(&destination).unwrap(), b"existing design");
                     assert_eq!(std::fs::read(&backup).unwrap(), b"existing backup");
@@ -405,15 +405,15 @@ fn legacy_extension_and_format_tag_still_open() {
     let saved = dir.0.join("box.json");
     json_output(cli().arg("run").arg(dir.script()).arg("--save").arg(&saved).output().unwrap());
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("\"solidcraft/"), "new designs carry the current tag");
+    assert!(text.contains("\"freehold-solid/"), "new designs carry the current tag");
     let legacy = dir.0.join("old.solvecraft");
-    std::fs::write(&legacy, text.replace("\"solidcraft/", "\"solvecraft/")).unwrap();
+    std::fs::write(&legacy, text.replace("\"freehold-solid/", "\"solvecraft/")).unwrap();
     assert_eq!(body_count(&legacy), 1);
     let resaved = dir.0.join("resaved.solidcraft");
     json_output(cli().args(["run", "--in"]).arg(&legacy).arg(dir.script()).arg("--save").arg(&resaved).output().unwrap());
     assert_eq!(body_count(&resaved), 2);
     let reopened = solidcraft_engine::io::read_design(&std::fs::read(&resaved).unwrap()).unwrap();
-    assert!(reopened.to_json().contains("\"solidcraft/"));
+    assert!(reopened.to_json().contains("\"freehold-solid/"));
     // `.solidcraft` (before `.sc`) opens as `--in` and as the design to evaluate; `.sc` too.
     let current = dir.0.join("current.sc");
     json_output(cli().args(["run", "--in"]).arg(&resaved).arg(dir.script()).arg("--save").arg(&current).output().unwrap());

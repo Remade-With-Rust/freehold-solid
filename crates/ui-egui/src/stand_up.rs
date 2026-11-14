@@ -156,7 +156,7 @@ pub fn offer(app: &mut SolveApp, path: &str, before: &[String], result: Option<&
     }
     let text = |k: &str| result.and_then(|r| r.get(k)).and_then(serde_json::Value::as_str);
     // SolidCraft's own STEP exports already use Z up.
-    if text("system") == Some("SolidCraft") || text("exporter_up") == Some("z") {
+    if text("system").is_some_and(|s| s == "Freehold Solid" || s.eq_ignore_ascii_case("solidcraft")) || text("exporter_up") == Some("z") {
         return;
     }
     let bodies: Vec<String> = app.session.world_state().bodies.iter().map(|b| b.name.clone()).filter(|n| !before.contains(n)).collect();
@@ -333,3 +333,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         ui_kit::Action::None => {}
     }
 }
+
+#[cfg(test)]
+#[path = "freehold_stand_up_tests.rs"]
+mod freehold_stand_up_tests;

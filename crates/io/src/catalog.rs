@@ -5,7 +5,9 @@ use sha2::{Digest, Sha256};
 use solidcraft_doc::{Document, UserMaterial, appearance::Look, valid_density};
 use std::collections::BTreeMap;
 
-pub const FORMAT: &str = "solidcraft-library/2";
+pub const FORMAT: &str = "freehold-solid-library/2";
+/// The library format SolidCraft writes (Freehold): read, never written.
+pub const UPSTREAM_FORMAT: &str = "solidcraft-library/2";
 pub const V1_FORMAT: &str = "solidcraft-library/1";
 pub const MAX_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_ENTRIES: usize = 1024;
@@ -225,7 +227,7 @@ fn bounded_entries<'de, D: serde::Deserializer<'de>>(deserializer: D) -> std::re
 }
 impl Catalog {
     pub fn validate(&self) -> Result<()> {
-        if !matches!(self.format.as_str(), FORMAT | V1_FORMAT) || !identifier(&self.id) || !text(&self.name, 128) || self.entries.len() > MAX_ENTRIES
+        if !matches!(self.format.as_str(), FORMAT | UPSTREAM_FORMAT | V1_FORMAT) || !identifier(&self.id) || !text(&self.name, 128) || self.entries.len() > MAX_ENTRIES
         {
             return Err(invalid("unsupported or invalid library (v1/v2, 1024 entries, 128 byte name)"));
         }
@@ -285,7 +287,7 @@ impl Catalog {
     }
     /// Change only the envelope version; reject any lossy downgrade.
     pub fn in_format(mut self, format: &str) -> Result<Self> {
-        if !matches!(format, FORMAT | V1_FORMAT) {
+        if !matches!(format, FORMAT | UPSTREAM_FORMAT | V1_FORMAT) {
             return Err(invalid("unsupported library format"));
         }
         self.format = format.into();

@@ -57,7 +57,7 @@ fn a_drawing_round_trips_through_both_forms_byte_for_byte() {
     assert_eq!(write_drawing_container(&read_drawing(&bytes).unwrap()).unwrap(), bytes, "save, open, save: the same bytes");
     let inside = parts(&bytes);
     assert_eq!(inside.keys().map(String::as_str).collect::<Vec<_>>(), ["container.json", "drawing.json"]);
-    assert_eq!(inside["container.json"], br#"{"content":"drawing","format":"solidcraft-container/1"}"#);
+    assert_eq!(inside["container.json"], br#"{"content":"drawing","format":"freehold-solid-container/1"}"#);
     let json = d.to_json().unwrap();
     assert_eq!(inside["drawing.json"], json.as_bytes(), "the container holds the plain form's text");
     let again = read_drawing(json.as_bytes()).unwrap();
@@ -70,7 +70,7 @@ fn a_drawing_round_trips_through_both_forms_byte_for_byte() {
 fn file_kind_tells_designs_and_drawings_apart() {
     let doc = Document::new("Plate");
     let design = write_design_container(&doc).unwrap();
-    assert_eq!(parts(&design)["container.json"], br#"{"format":"solidcraft-container/1"}"#, "a design's container is as it was");
+    assert_eq!(parts(&design)["container.json"], br#"{"format":"freehold-solid-container/1"}"#, "a design's container is as it was");
     let d = drawing();
     let cases = [
         (design, FileKind::Design),
@@ -91,11 +91,11 @@ fn file_kind_tells_designs_and_drawings_apart() {
 fn a_design_is_never_read_as_a_drawing_nor_a_drawing_as_a_design() {
     let d = drawing();
     for bytes in [write_drawing_container(&d).unwrap(), d.to_json().unwrap().into_bytes()] {
-        assert!(error(read_design(&bytes)).contains("is a SolidCraft drawing, not a design"));
+        assert!(error(read_design(&bytes)).contains("is a Freehold Solid drawing, not a design"));
     }
     let doc = Document::new("Plate");
     for bytes in [write_design_container(&doc).unwrap(), write_design(&doc)] {
-        assert!(error(read_drawing(&bytes)).contains("is a SolidCraft design, not a drawing"));
+        assert!(error(read_drawing(&bytes)).contains("is a Freehold Solid design, not a drawing"));
     }
 }
 
@@ -104,7 +104,7 @@ fn a_design_is_never_read_as_a_drawing_nor_a_drawing_as_a_design() {
 #[test]
 fn a_drawing_container_refuses_what_it_cant_take() {
     let text = drawing().to_json().unwrap();
-    let drawing_json = |content: &str| format!(r#"{{"content":{content},"format":"solidcraft-container/1"}}"#);
+    let drawing_json = |content: &str| format!(r#"{{"content":{content},"format":"freehold-solid-container/1"}}"#);
     let cases: [(Vec<u8>, &str); 6] = [
         (container(&[("container.json", drawing_json("\"sketch\"").as_bytes()), ("drawing.json", text.as_bytes())]), "container content \"sketch\""),
         (container(&[("container.json", drawing_json("7").as_bytes()), ("drawing.json", text.as_bytes())]), "container content 7"),
@@ -138,8 +138,8 @@ fn a_drawing_container_refuses_what_it_cant_take() {
 #[test]
 fn drawing_files_open_from_disk_in_either_form() {
     // The browsers' file pickers take only ASCII letters, digits, `+` and `.`, up to 16 long.
-    assert!(crate::DRAWING_EXT.len() < 16 && crate::DRAWING_EXT.bytes().all(|b| b.is_ascii_alphanumeric()), "{}", crate::DRAWING_EXT);
-    for (path, drawing) in [("a.scdwg", true), ("A.SCDWG", true), ("a.sc", false), ("scdwg", false), ("a.dwg", false)] {
+    assert!(crate::LEGACY_DRAWING_EXT.len() < 16 && crate::LEGACY_DRAWING_EXT.bytes().all(|b| b.is_ascii_alphanumeric()), "{}", crate::DRAWING_EXT);
+    for (path, drawing) in [("a.free-solid-drawing", true), ("A.FREE-SOLID-DRAWING", true), ("a.scdwg", true), ("A.SCDWG", true), ("a.sc", false), ("scdwg", false), ("a.dwg", false)] {
         assert_eq!(is_drawing_path(path), drawing, "{path}");
     }
     let d = drawing();

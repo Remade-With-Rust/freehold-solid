@@ -49,7 +49,7 @@ pub fn file_kind(bytes: &[u8]) -> Result<FileKind> {
 /// What a container holds, by its `container.json`: no `content` is a design.
 pub(super) fn container_kind<R: Read + Seek>(reader: &mut PackageReader<R>) -> Result<FileKind> {
     let container: Value = serde_json::from_slice(&reader.limited_part("container.json", 4096)?).map_err(invalid)?;
-    if !matches!(container.get("format").and_then(Value::as_str), Some(super::VERSION | super::LEGACY_VERSION)) {
+    if !matches!(container.get("format").and_then(Value::as_str), Some(super::VERSION | super::UPSTREAM_VERSION | super::LEGACY_VERSION)) {
         return Err(invalid("unsupported container version"));
     }
     match container.get("content") {
@@ -78,7 +78,7 @@ pub fn read_drawing(bytes: &[u8]) -> Result<Drawing> {
         return read_container(Cursor::new(bytes));
     }
     if file_kind(bytes)? == FileKind::Design {
-        return Err(IoError::Invalid("this file is a SolidCraft design, not a drawing: open it as a design".into()));
+        return Err(IoError::Invalid("this file is a Freehold Solid design, not a drawing: open it as a design".into()));
     }
     let text = std::str::from_utf8(bytes).map_err(|_| IoError::Invalid("drawing file is not UTF-8 JSON".into()))?;
     Ok(Drawing::from_json(text)?)
@@ -98,7 +98,7 @@ pub fn read_drawing_file(path: &str) -> Result<Drawing> {
 fn read_container<R: Read + Seek>(source: R) -> Result<Drawing> {
     let mut reader = PackageReader::new(source)?;
     if container_kind(&mut reader)? == FileKind::Design {
-        return Err(IoError::Invalid("this file is a SolidCraft design, not a drawing: open it as a design".into()));
+        return Err(IoError::Invalid("this file is a Freehold Solid design, not a drawing: open it as a design".into()));
     }
     if reader.has_part("document.json") {
         return Err(invalid("a drawing container also holds a design's document.json"));

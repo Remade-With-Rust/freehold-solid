@@ -153,7 +153,7 @@ pub struct Remote {
 
 /// How a tool error starts when no app listens at the bridged address. The agent reads it, and
 /// `batch` uses it to tell "never sent" from "sent, reply lost".
-pub(crate) const NOT_RUNNING: &str = "no SolidCraft app is listening at";
+pub(crate) const NOT_RUNNING: &str = "no Freehold Solid app is listening at";
 
 impl Remote {
     /// Connect to the app at `addr`, with its control token found the usual way
@@ -248,12 +248,12 @@ impl Remote {
         let (addr, port) = (&self.addr, self.port);
         if e.kind() == std::io::ErrorKind::NotConnected {
             format!(
-                "{NOT_RUNNING} {addr} ({e}): it is not running, or it quit. Start it with `solidcraft --control {port}` \
+                "{NOT_RUNNING} {addr} ({e}): it is not running, or it quit. Start it with `freehold-solid --control {port}` \
                  (or ask the user to); the next call connects to it"
             )
         } else {
             format!(
-                "the SolidCraft app at {addr} did not answer ({e}): it may have quit or crashed during this call, after                  running it or not. Inspect the design before sending a change again; if the app quit, start it with                  `solidcraft --control {port}`"
+                "the Freehold Solid app at {addr} did not answer ({e}): it may have quit or crashed during this call, after                  running it or not. Inspect the design before sending a change again; if the app quit, start it with                  `freehold-solid --control {port}`"
             )
         }
     }
@@ -627,12 +627,12 @@ impl Backend for Remote {
     }
     fn describe(&self) -> String {
         if self.conn.is_some() {
-            format!("connected to the SolidCraft app at {} (the user watches the viewport)", self.addr)
+            format!("connected to the Freehold Solid app at {} (the user watches the viewport)", self.addr)
         } else {
             // Still "connected to the SolidCraft app": the skills tell bridged from headless by it.
             format!(
-                "connected to the SolidCraft app at {} once it runs (the user watches the viewport). It was not running \
-                 when this server started; until it is (`solidcraft --control {}`), tool calls say so",
+                "connected to the Freehold Solid app at {} once it runs (the user watches the viewport). It was not running \
+                 when this server started; until it is (`freehold-solid --control {}`), tool calls say so",
                 self.addr, self.port
             )
         }
@@ -739,7 +739,7 @@ impl Backend for Headless {
         false
     }
     fn describe(&self) -> String {
-        "headless in-process SolidCraft session".into()
+        "headless in-process Freehold Solid session".into()
     }
     fn design_path(&self) -> Option<String> {
         self.session.path.clone()
@@ -775,7 +775,7 @@ impl Auto {
             return;
         }
         if let Some(port) = (self.discover)() {
-            solidcraft_engine::note!("solidcraft mcp: the SolidCraft app is running now; bridged to 127.0.0.1:{port}");
+            solidcraft_engine::note!("freehold-solid-cli mcp: the Freehold Solid app is running now; bridged to 127.0.0.1:{port}");
             let level = self.param_check();
             self.remote = Some(Remote::new(&format!("127.0.0.1:{port}"), self.token.as_deref()).with_param_check(level));
             self.headless = None;
@@ -801,7 +801,7 @@ impl Backend for Auto {
         match (&self.remote, &self.headless) {
             (Some(r), _) => r.describe(),
             (None, Some(h)) => format!(
-                "{}, because the SolidCraft app was not running when this server started; if it starts before any design work \
+                "{}, because the Freehold Solid app was not running when this server started; if it starts before any design work \
                  is done here, the next call is bridged to it",
                 h.describe()
             ),
@@ -823,8 +823,8 @@ impl Backend for Auto {
     }
     fn notice(&self) -> Option<String> {
         self.headless.as_ref().map(|_| {
-            "Note: this is a headless session because the SolidCraft app was not found; the user cannot see this work. \
-             Ask them to start SolidCraft. While this session has no features, the next call connects to the app; once it \
+            "Note: this is a headless session because the Freehold Solid app was not found; the user cannot see this work. \
+             Ask them to start Freehold Solid. While this session has no features, the next call connects to the app; once it \
              has work, it stays here."
                 .to_owned()
         })

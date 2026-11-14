@@ -324,7 +324,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
             ui.painter().text(
                 pos2(left + 36.0, r.center().y),
                 Align2::LEFT_CENTER,
-                "SolidCraft",
+                "Freehold Solid",
                 crate::fonts::semibold(t.font_heading),
                 t.app_bar_text,
             );
@@ -496,7 +496,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                 ui.id().with("sc_version_link"),
                 Sense::click(),
             );
-            let url = crate::update::release_notes_url(crate::update::current_version(), crate::update::release_build());
+            let url = "https://mata.network/help".to_string();
             let vresp = vresp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(&url);
             if vresp.hovered() || vresp.has_focus() {
                 ui.painter().hline(vrect.x_range(), vrect.bottom(), Stroke::new(1.0, t.app_bar_text));
@@ -3555,12 +3555,12 @@ mod header_report_tests {
         FileAction::Save.run(&mut h.app);
         h.frames(3);
         h.settle();
-        assert_eq!(offered.borrow().last().map(|(n, e)| (n.as_str(), e.clone())), Some(("Bracket.sc", vec!["sc".to_string(), "json".to_string()])));
-        assert!(h.dir.join("Bracket.sc").is_file(), "a new design is saved as .sc");
+        assert_eq!(offered.borrow().last().map(|(n, e)| (n.as_str(), e.clone())), Some(("Bracket.free-solid", vec!["free-solid".to_string(), "json".to_string()])));
+        assert!(h.dir.join("Bracket.free-solid").is_file(), "a new design is saved as .sc");
 
         // A design from an earlier release.
         let old = h.dir.join("Old.solidcraft");
-        std::fs::rename(h.dir.join("Bracket.sc"), &old).unwrap();
+        std::fs::rename(h.dir.join("Bracket.free-solid"), &old).unwrap();
         h.app.run("doc.open", json!({"path": old.to_string_lossy()})).unwrap();
         h.app.run("solid.box", json!({"length":1,"width":1,"height":1})).unwrap();
         let asked = offered.borrow().len();
@@ -3571,13 +3571,13 @@ mod header_report_tests {
         assert_eq!(h.app.session.path.as_deref(), Some(old.to_string_lossy().as_ref()));
         assert!(!h.app.session.is_dirty());
         assert_eq!(solidcraft_engine::io::read_design(&std::fs::read(&old).unwrap()).unwrap().features.len(), 2);
-        assert!(!h.dir.join("Old.sc").exists() && !h.dir.join("Bracket.sc").exists(), "nothing renamed");
+        assert!(!h.dir.join("Old.sc").exists() && !h.dir.join("Bracket.free-solid").exists(), "nothing renamed");
 
         FileAction::SaveAs.run(&mut h.app);
         h.frames(3);
         h.settle();
         let name = offered.borrow().last().map(|(n, _)| n.clone()).unwrap();
-        assert!(name.ends_with(".sc"), "Save As offers .sc: {name}");
+        assert!(name.ends_with(".free-solid"), "Save As offers .free-solid: {name}");
         assert!(h.dir.join(&name).is_file() && old.is_file(), "Save As leaves the .solidcraft file as it was");
     }
 
@@ -3601,21 +3601,21 @@ mod header_report_tests {
         };
         h.app.run("solid.box", json!({"length":2,"width":3,"height":4})).unwrap();
         h.app.session.doc_mut().name = "Sample Plate".into();
-        assert_eq!(ask(&mut h, save_as), "Sample Plate.sc", "a new design is offered its own name");
+        assert_eq!(ask(&mut h, save_as), "Sample Plate.free-solid", "a new design is offered its own name");
         // The same design under another file name, as copies of a file are (the report's
         // "Sample Plate-bug.solidcraft"): it is still named "Sample Plate" inside.
         let copy = h.dir.join("Sample Plate-bug.solidcraft");
-        std::fs::copy(h.dir.join("Sample Plate.sc"), &copy).unwrap();
+        std::fs::copy(h.dir.join("Sample Plate.free-solid"), &copy).unwrap();
         h.app.run("doc.open", json!({"path": copy.to_string_lossy()})).unwrap();
         assert_eq!(h.app.session.doc.name, "Sample Plate");
-        assert_eq!(ask(&mut h, save_as), "Sample Plate-bug.sc");
+        assert_eq!(ask(&mut h, save_as), "Sample Plate-bug.free-solid");
         // Saved under that name, the file is the one Save As offers next time.
-        assert_eq!(h.app.session.path.as_deref(), Some(h.dir.join("Sample Plate-bug.sc").to_string_lossy().as_ref()));
-        assert_eq!(ask(&mut h, save_copy), "Sample Plate-bug copy.sc");
+        assert_eq!(h.app.session.path.as_deref(), Some(h.dir.join("Sample Plate-bug.free-solid").to_string_lossy().as_ref()));
+        assert_eq!(ask(&mut h, save_copy), "Sample Plate-bug copy.free-solid");
         h.app.run("doc.open", json!({"path": copy.to_string_lossy()})).unwrap();
         // Renamed since it was opened: the new name.
         h.app.run("component.rename", json!({"component": 0, "name": "Plate Mk2"})).unwrap();
-        assert_eq!(ask(&mut h, save_as), "Plate Mk2.sc");
+        assert_eq!(ask(&mut h, save_as), "Plate Mk2.free-solid");
     }
 
     #[test]
@@ -3754,7 +3754,7 @@ mod header_report_tests {
         h.step(&json!({"widget":"Download design"})).unwrap();
         let got = got.borrow();
         assert_eq!(got.len(), 1);
-        assert_eq!(got[0].0, "Plate.sc");
+        assert_eq!(got[0].0, "Plate.free-solid");
         assert!(solidcraft_engine::io::is_design_container(&got[0].1));
         assert!(h.app.session.path.is_none(), "a download is no save: the design keeps no file");
     }
@@ -3773,7 +3773,7 @@ mod header_report_tests {
         h.step(&json!({"key":"S","cmd":true,"shift":true})).unwrap();
         h.frames(3);
         h.settle();
-        assert_eq!(h.app.session.path.as_deref(), h.dir.join("Copy.sc").to_str(), "Ctrl+Shift+S must open Save As, not save over the current file");
+        assert_eq!(h.app.session.path.as_deref(), h.dir.join("Copy.free-solid").to_str(), "Ctrl+Shift+S must open Save As, not save over the current file");
         assert_eq!(std::fs::read(&source).unwrap(), bytes, "Save As keeps the file the design came from");
         // The File menu shows the shortcut of the command it runs.
         let spec = solidcraft_engine::find_command("file.save_as").expect("file.save_as is a command");

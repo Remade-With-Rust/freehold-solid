@@ -309,7 +309,7 @@ fn check(owner: Owner, key: &str, value: Value) -> Result<Option<Value>> {
     }
     let shown: String = key.chars().take(64).collect();
     Err(invalid(format!(
-        "`{shown}` is not a {}: SolidCraft's are {}; another tool's data goes under a reverse-DNS key such as `com.example.tool`",
+        "`{shown}` is not a {}: Freehold Solid's are {}; another tool's data goes under a reverse-DNS key such as `com.example.tool`",
         owner.names().0,
         key_list(owner)
     )))
@@ -376,7 +376,7 @@ mod tests {
         assert_eq!(m.bom_type(), BomType::Inseparable, "a refused value leaves the old one");
         assert!(m.set(Component, BOM_TYPE, json!("")).unwrap(), "empty text removes it");
         assert_eq!(m.bom_type(), BomType::Normal);
-        assert!(m.others().next().is_none(), "SolidCraft reads it, so it isn't another tool's key");
+        assert!(m.others().next().is_none(), "Freehold Solid reads it, so it isn't another tool's key");
         // A word a newer build wrote is kept as it is and reads as normal here.
         let newer: Metadata = serde_json::from_value(json!({"bom_type": "kit"})).unwrap();
         assert_eq!(newer.bom_type(), BomType::Normal);
@@ -447,13 +447,13 @@ mod tests {
         let refusal = |owner, key: &str| Metadata::default().set(owner, key, json!("x")).unwrap_err().to_string();
         assert_eq!(
             refusal(Design, "colour"),
-            "`colour` is not a design property: SolidCraft's are project, part_number, revision, author, organization, \
+            "`colour` is not a design property: Freehold Solid's are project, part_number, revision, author, organization, \
              description, license; another tool's data goes under a reverse-DNS key such as `com.example.tool`",
             "the design's wording is as it was"
         );
         assert_eq!(
             refusal(Component, "colour"),
-            "`colour` is not a part property: SolidCraft's are project, part_number, revision, author, organization, \
+            "`colour` is not a part property: Freehold Solid's are project, part_number, revision, author, organization, \
              description, license, bom_type; another tool's data goes under a reverse-DNS key such as `com.example.tool`"
         );
         for owner in [Design, Component] {

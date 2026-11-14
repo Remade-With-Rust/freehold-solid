@@ -6,8 +6,12 @@
 use super::*;
 use solidcraft_doc::{ModelState, SavedModel};
 
-const FORMAT: &str = "solidcraft-model-cache/5";
-const PRODUCER: &str = "solidcraft-truck-adapter/3";
+const FORMAT: &str = "freehold-solid-model-cache/5";
+/// The model cache SolidCraft writes (Freehold): read, never written.
+const UPSTREAM_FORMAT: &str = "solidcraft-model-cache/5";
+const PRODUCER: &str = "freehold-solid-truck-adapter/3";
+/// The producer SolidCraft names (Freehold): read, never written.
+const UPSTREAM_PRODUCER: &str = "solidcraft-truck-adapter/3";
 const MANIFEST: &str = "cache/model.json";
 const PAYLOAD: &str = "cache/bodies.bin";
 /// Body records (a placed copy is one record; its part is stored once).
@@ -341,8 +345,8 @@ pub fn read_design_geometry(bytes: &[u8]) -> Option<std::sync::Arc<ModelState>> 
 /// evaluation source computed the same model.
 fn current(manifest: &Value, document: &[u8]) -> bool {
     let is = |key: &str, value: &str| manifest.get(key).and_then(Value::as_str) == Some(value);
-    is("format", FORMAT)
-        && is("producer", PRODUCER)
+    (is("format", FORMAT) || is("format", UPSTREAM_FORMAT))
+        && (is("producer", PRODUCER) || is("producer", UPSTREAM_PRODUCER))
         && is("evaluation", &evaluation())
         && is("document", &digest(document))
         && source_trusted(env!("SOLIDCRAFT_EVALUATION_SOURCE"), cfg!(any(test, feature = "trust-unknown-source")))
@@ -374,7 +378,7 @@ pub(super) fn read_geometry_before_document<R: Read + Seek>(reader: &mut Package
 
 fn read_geometry<R: Read + Seek>(reader: &mut PackageReader<R>, document: &[u8], validate: bool) -> Result<SavedModel> {
     let container: Value = serde_json::from_slice(&reader.limited_part("container.json", 4096)?).map_err(invalid)?;
-    if container.get("format").and_then(Value::as_str) != Some(VERSION) {
+    if !matches!(container.get("format").and_then(Value::as_str), Some(VERSION | super::UPSTREAM_VERSION)) {
         return Err(invalid("container version"));
     }
     let mut manifest: Value = serde_json::from_slice(&reader.limited_part(MANIFEST, MAX_MANIFEST)?).map_err(invalid)?;

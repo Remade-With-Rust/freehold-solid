@@ -298,7 +298,7 @@ mod tests {
 
     fn answer(app: &mut SolveApp, path: Option<String>) {
         app.services.pick_open = Some(Box::new(move |extensions| {
-            assert_eq!(extensions, &["sc", "solidcraft", "solvecraft", "json"], "a design of any release, or a plain JSON design");
+            assert_eq!(extensions, &["free-solid", "sc", "solidcraft", "solvecraft", "json"], "a design of any release, or a plain JSON design");
             let result = path.clone();
             Box::pin(async move { result })
         }));
@@ -406,15 +406,15 @@ mod tests {
         let item = find(&app, component).unwrap();
         let chosen = folder.join("bracket").to_string_lossy().into_owned();
         app.services.pick_save = Some(Box::new(move |name, extensions| {
-            assert_eq!((name, extensions), ("Bracket.sc", &["sc"][..]));
+            assert_eq!((name, extensions), ("Bracket.free-solid", &["free-solid"][..]));
             let result = Some(chosen.clone());
             Box::pin(async move { result })
         }));
         context_menu::run_item(&mut app, &item, egui::Pos2::ZERO);
         assert!(app.file_picker_busy());
         crate::file_picker::tick(&mut app, &egui::Context::default());
-        assert!(folder.join("bracket.sc").is_file());
-        assert!(app.session.doc.links[&component].path.ends_with("bracket.sc"));
+        assert!(folder.join("bracket.free-solid").is_file());
+        assert!(app.session.doc.links[&component].path.ends_with("bracket.free-solid"));
         assert!(app.status.as_ref().is_some_and(|(s, _, error)| s.contains("its own design") && !error));
         assert!(find(&app, component).is_none(), "a linked component is not extracted again");
         assert!(menu(&app, Target::Component { id: component }).is_some());

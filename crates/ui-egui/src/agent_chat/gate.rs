@@ -40,7 +40,7 @@ const AMBIGUOUS_KEYS: &[&str] = &["path", "paths", "source"];
 
 /// File extensions that make a bare word a file name.
 const FILE_EXTENSIONS: &[&str] = &[
-    "solidcraft",
+    "freehold-solid",
     "json",
     "csv",
     "step",
