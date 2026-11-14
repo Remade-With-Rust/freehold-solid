@@ -182,7 +182,9 @@ fn orientation(exif: Option<&[u8]>) -> Result<(Orientation, bool)> {
     }
     Ok((result.unwrap_or(Orientation::NoTransforms), result.is_some()))
 }
-fn png_metadata(info: &png::Info<'_>) -> Result<Metadata> {
+/// `exif`: the PNG's `eXIf` payload, read from the file by `solidcraft_picture::png_exif`, since
+/// rusty_png keeps no `eXIf` (png 0.18 did, in `Info::exif_metadata`).
+fn png_metadata(info: &png::Info<'_>, exif: Option<&[u8]>) -> Result<Metadata> {
     if info.animation_control.is_some() || info.frame_control.is_some() {
         return Err(invalid("animated PNG textures are unsupported"));
     }
@@ -207,11 +209,11 @@ fn png_metadata(info: &png::Info<'_>) -> Result<Metadata> {
             chrm.blue.1.into_scaled(),
         ]
     });
-    let (orientation, orientation_tag_present) = orientation(info.exif_metadata.as_deref())?;
+    let (orientation, orientation_tag_present) = orientation(exif)?;
     Ok(Metadata {
         icc,
         orientation,
-        exif_present: info.exif_metadata.is_some(),
+        exif_present: exif.is_some(),
         orientation_tag_present,
         srgb: info.srgb.is_some(),
         gamma: info.gama_chunk.map(|v| v.into_scaled()),
@@ -236,19 +238,24 @@ fn png_image(bytes: &[u8], budget: usize, encoded_capacity: usize) -> Result<Raw
     decoder.set_transformations(png::Transformations::EXPAND);
     let mut reader = decoder.read_info().map_err(|e| invalid(e.to_string()))?;
     let info = reader.info();
-    markers.check(info)?;
+    let exif_before = solidcraft_picture::png_exif(bytes, true);
+    markers.check(info, exif_before.is_some())?;
     let size = [info.width, info.height];
     let estimate = dimensions(info.width, info.height, encoded_capacity, budget)?;
     let source_bits = info.bit_depth as u8;
-    let before = png_metadata(info)?;
-    let length = reader.output_buffer_size().ok_or_else(|| invalid("PNG decoded storage overflow"))?;
+    let before = png_metadata(info, exif_before)?;
+    // rusty_png's output_buffer_size multiplies unchecked; size it here with a checked product.
+    let length = reader
+        .output_line_size(size[0])
+        .checked_mul(size[1] as usize)
+        .ok_or_else(|| invalid("PNG decoded storage overflow"))?;
     if length > 32 * 1024 * 1024 {
         return Err(invalid("PNG decoded samples exceed 32 MiB"));
     }
     let mut pixels = zeroed::<u8>(length)?;
     let output = reader.next_frame(&mut pixels).map_err(|e| invalid(e.to_string()))?;
     reader.finish().map_err(|e| invalid(e.to_string()))?;
-    let after = png_metadata(reader.info())?;
+    let after = png_metadata(reader.info(), solidcraft_picture::png_exif(bytes, false))?;
     if before != after {
         return Err(invalid("late PNG color/orientation metadata requires explicit separate handling"));
     }
@@ -277,8 +284,83 @@ fn png_image(bytes: &[u8], budget: usize, encoded_capacity: usize) -> Result<Raw
         other_color,
     })
 }
+/// A JPEG texture, decoded by rusty_jpeg (Remade With Rust). A file rusty_jpeg refuses is decoded
+/// by `image`'s zune-jpeg decoder instead, as before the swap ([`zune_jpeg_image`]).
 fn jpeg_image(bytes: &[u8], budget: usize, encoded_capacity: usize) -> Result<RawImage> {
     let markers = jpeg_markers::read(bytes)?;
+    let mut decoder = rusty_jpeg::decode::Decoder::new(bytes);
+    let Some(info) = decoder.read_info().ok().and_then(|()| decoder.info()) else {
+        return zune_jpeg_image(bytes, budget, encoded_capacity, markers);
+    };
+    let (width, height) = (u32::from(info.width), u32::from(info.height));
+    if width > MAX_TEXTURE_EDGE || height > MAX_TEXTURE_EDGE {
+        // Refused there with the codec-limit error it always gave.
+        return zune_jpeg_image(bytes, budget, encoded_capacity, markers);
+    }
+    let estimate = dimensions(width, height, encoded_capacity, budget)?;
+    let channels = match info.pixel_format {
+        rusty_jpeg::decode::PixelFormat::L8 => 1,
+        // YCbCr, RGB, CMYK and YCCK all come out as RGB, as zune-jpeg gave them.
+        rusty_jpeg::decode::PixelFormat::RGB24 | rusty_jpeg::decode::PixelFormat::CMYK32 => 3,
+        rusty_jpeg::decode::PixelFormat::L16 => return Err(invalid("normalization initially accepts only 8-bit JPEG channels")),
+    };
+    let length = (width as usize) * (height as usize) * channels;
+    if length > 32 * 1024 * 1024 {
+        return Err(invalid("JPEG decoded samples exceed 32 MiB"));
+    }
+    decoder.set_max_decoding_buffer_size(CODEC_BYTES);
+    let Ok(decoded) = decoder.decode() else {
+        return zune_jpeg_image(bytes, budget, encoded_capacity, markers);
+    };
+    let icc = decoder.icc_profile();
+    if icc.as_ref().is_some_and(|p| p.len() > icc::MAX_ICC_BYTES) {
+        return Err(invalid("embedded ICC exceeds 256 KiB"));
+    }
+    let exif = decoder.exif_data();
+    if markers != (icc.is_some(), exif.is_some()) {
+        return Err(invalid("JPEG decoder did not retain declared ICC/EXIF metadata"));
+    }
+    let (orientation, orientation_tag_present) = orientation(exif)?;
+    let mut pixels = zeroed::<u8>(length)?;
+    match info.pixel_format {
+        rusty_jpeg::decode::PixelFormat::CMYK32 => {
+            if decoded.len() != length / 3 * 4 {
+                return Err(invalid("JPEG output dimensions changed"));
+            }
+            // Ink amounts (0 = no ink), converted to RGB without a profile as zune-jpeg did.
+            for (out, &[c, m, y, k]) in pixels.as_chunks_mut::<3>().0.iter_mut().zip(decoded.as_chunks::<4>().0) {
+                let k = 255 - u32::from(k);
+                let f = |ink: u8| ((255 - u32::from(ink)) * k / 255) as u8;
+                *out = [f(c), f(m), f(y)];
+            }
+        }
+        _ => {
+            if decoded.len() != length {
+                return Err(invalid("JPEG output dimensions changed"));
+            }
+            pixels.copy_from_slice(&decoded);
+        }
+    }
+    Ok(RawImage {
+        dimensions: [width, height],
+        source_bits: 8,
+        orientation,
+        exif_present: exif.is_some(),
+        orientation_tag_present,
+        icc,
+        estimated_working_bytes: estimate,
+        bits: 8,
+        channels,
+        pixels,
+        srgb: false,
+        gamma: None,
+        chromaticities: None,
+        other_color: false,
+    })
+}
+
+/// [`jpeg_image`] through `image`'s zune-jpeg decoder: for a JPEG rusty_jpeg refuses.
+fn zune_jpeg_image(bytes: &[u8], budget: usize, encoded_capacity: usize, markers: (bool, bool)) -> Result<RawImage> {
     let mut decoder = image::codecs::jpeg::JpegDecoder::new(Cursor::new(bytes)).map_err(|e| invalid(e.to_string()))?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_TEXTURE_EDGE);

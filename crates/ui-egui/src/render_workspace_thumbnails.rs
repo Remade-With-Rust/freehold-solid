@@ -162,7 +162,7 @@ pub(super) fn refresh(app: &mut SolveApp, ctx: &egui::Context) {
                     match task.step(1024).ok()? {
                         solidcraft_engine::render::job::TaskPoll::Pending(_) => {}
                         solidcraft_engine::render::job::TaskPoll::Complete(png) => {
-                            let image = image::load_from_memory(&png).ok()?.to_rgba8();
+                            let image = solidcraft_picture::load(&png).ok()?.to_rgba8();
                             return Some(egui::ColorImage::from_rgba_unmultiplied([SIZE[0] as usize, SIZE[1] as usize], image.as_raw()));
                         }
                     }

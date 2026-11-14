@@ -110,11 +110,9 @@ fn pick(s: &Session, p: &Value, cmd: &str) -> Result<Canvas> {
 /// Ink (0 background … 1 drawing) at working resolution, row-major. The decoder is limited to
 /// `MAX_PIXELS` too, whatever the header said.
 fn load(bytes: &[u8]) -> Option<(usize, usize, Vec<f64>)> {
-    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
     let mut limits = image::Limits::default();
     limits.max_alloc = Some(MAX_PIXELS * 4 + (1 << 20));
-    reader.limits(limits);
-    let img = reader.decode().ok()?.to_rgba8();
+    let img = solidcraft_picture::decode(bytes, &limits).ok()?.to_rgba8();
     let (iw, ih) = img.dimensions();
     if iw == 0 || ih == 0 {
         return None;

@@ -2,7 +2,6 @@
 //! overlap score plus per-edge mm offsets tell the agent which edge to move and by how much.
 
 use std::collections::{HashMap, VecDeque};
-use std::io::Cursor;
 
 use serde_json::{Value, json};
 use solidcraft_doc::canvas::base64_encode;
@@ -147,16 +146,14 @@ struct Placed<'a> {
 
 /// Decode PNG or JPEG to RGBA8, refusing anything else and anything that unfolds too large.
 fn decode(bytes: &[u8]) -> Result<image::RgbaImage> {
-    let guess = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|e| bad(CMD, format!("cannot read the picture: {e}")))?;
-    if !matches!(guess.format(), Some(image::ImageFormat::Png) | Some(image::ImageFormat::Jpeg)) {
+    if !matches!(solidcraft_picture::format(bytes), Some(image::ImageFormat::Png) | Some(image::ImageFormat::Jpeg)) {
         return Err(bad(CMD, "the reference must be a PNG or a JPEG"));
     }
-    let (w, h) = guess.into_dimensions().map_err(|e| bad(CMD, format!("cannot read the picture: {e}")))?;
+    let (w, h) = solidcraft_picture::dimensions(bytes).map_err(|e| bad(CMD, format!("cannot read the picture: {e}")))?;
     if w as u64 * h as u64 > MAX_DECODED_PIXELS {
         return Err(bad(CMD, format!("the picture is {w}x{h}: over the {} megapixel limit", MAX_DECODED_PIXELS >> 20)));
     }
-    let reader = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|e| bad(CMD, format!("cannot read the picture: {e}")))?;
-    let img = reader.decode().map_err(|e| bad(CMD, format!("cannot decode the picture: {e}")))?;
+    let img = solidcraft_picture::load(bytes).map_err(|e| bad(CMD, format!("cannot decode the picture: {e}")))?;
     Ok(img.to_rgba8())
 }
 
@@ -673,14 +670,8 @@ fn overlay_png(picture: &Part, model: &Placed) -> Vec<u8> {
             }
         }
     }
-    let mut out = Cursor::new(Vec::new());
     // Encoding a mask-sized PNG cannot realistically fail; if it ever does, no overlay.
-    let enc = image::codecs::png::PngEncoder::new(&mut out);
-    use image::ImageEncoder as _;
-    if enc.write_image(img.as_raw(), img.width(), img.height(), image::ExtendedColorType::Rgba8).is_err() {
-        return Vec::new();
-    }
-    out.into_inner()
+    solidcraft_picture::png_bytes(img.width(), img.height(), image::ExtendedColorType::Rgba8, img.as_raw()).unwrap_or_default()
 }
 
 fn round4(v: f64) -> f64 {

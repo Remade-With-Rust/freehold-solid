@@ -175,13 +175,11 @@ fn decode_thumbnail(bytes: Vec<u8>) -> Option<egui::ColorImage> {
     if bytes.len() > 512 * 1024 {
         return None;
     }
-    let mut reader = image::ImageReader::with_format(std::io::Cursor::new(bytes), image::ImageFormat::Png);
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(THUMB[0] as u32);
     limits.max_image_height = Some(THUMB[1] as u32);
     limits.max_alloc = Some((THUMB[0] * THUMB[1] * 8) as u64);
-    reader.limits(limits);
-    let image = reader.decode().ok()?.to_rgba8();
+    let image = solidcraft_picture::decode_as(&bytes, image::ImageFormat::Png, &limits).ok()?.to_rgba8();
     (image.width() as usize == THUMB[0] && image.height() as usize == THUMB[1])
         .then(|| egui::ColorImage::from_rgba_unmultiplied(THUMB, image.as_raw()))
 }

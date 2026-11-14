@@ -1469,13 +1469,11 @@ fn decode_render_image(png: &[u8], width: u32, height: u32, budget: RenderLimits
         return Err(crate::i18n::tr("render.error_image_profile").into());
     }
     let display_size = display_dimensions(width, height, max_texture_side)?;
-    let mut reader = image::ImageReader::with_format(std::io::Cursor::new(png), image::ImageFormat::Png);
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(width);
     limits.max_image_height = Some(height);
     limits.max_alloc = Some(size.0.checked_mul(size.1).and_then(|n| n.checked_mul(16)).ok_or(crate::i18n::tr("render.error_decode_budget"))?);
-    reader.limits(limits);
-    let image = reader.decode().map_err(|e| e.to_string())?.to_rgba8();
+    let image = solidcraft_picture::decode_as(png, image::ImageFormat::Png, &limits).map_err(|e| e.to_string())?.to_rgba8();
     if image.dimensions() != (width, height) {
         return Err(crate::i18n::tr("render.error_image_dimensions").into());
     }

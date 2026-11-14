@@ -1454,9 +1454,8 @@ pub(crate) fn write_screenshot(image: &egui::ColorImage, path: &str) -> Result<(
     }
     let img = image::RgbaImage::from_raw(w as u32, h as u32, buf).ok_or("bad image")?;
     let format = image::ImageFormat::from_path(path).map_err(|e| e.to_string())?;
-    let mut bytes = std::io::Cursor::new(Vec::new());
-    img.write_to(&mut bytes, format).map_err(|e| e.to_string())?;
-    vfs::write(path, bytes.get_ref()).map_err(|e| e.to_string())
+    let bytes = solidcraft_picture::encode(&image::DynamicImage::ImageRgba8(img), format).map_err(|e| e.to_string())?;
+    vfs::write(path, &bytes).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

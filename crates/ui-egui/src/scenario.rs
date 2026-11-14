@@ -630,7 +630,10 @@ impl Harness {
                 let img = image::RgbImage::from_fn(200, 100, |x, y| {
                     if (x / 20 + y / 20) % 2 == 0 { image::Rgb([230, 230, 230]) } else { image::Rgb([60, 90, 160]) }
                 });
-                img.save(self.dir.join(f)).map_err(|e| format!("make_image: {e}"))?;
+                let path = self.dir.join(f);
+                let format = image::ImageFormat::from_path(&path).map_err(|e| format!("make_image: {e}"))?;
+                let bytes = solidcraft_picture::encode(&image::DynamicImage::ImageRgb8(img), format).map_err(|e| format!("make_image: {e}"))?;
+                std::fs::write(&path, bytes).map_err(|e| format!("make_image: {e}"))?;
                 return Ok(());
             } else if let Some(f) = s.get("choose_file").and_then(Value::as_str) {
                 *self.next_file.borrow_mut() = Some(self.dir.join(f).to_string_lossy().into_owned());

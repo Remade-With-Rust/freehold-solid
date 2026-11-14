@@ -1,4 +1,5 @@
 use super::*;
+use std::io::Cursor;
 
 fn png(width: u32, height: u32) -> Vec<u8> {
     let image = image::RgbaImage::from_pixel(width, height, image::Rgba([64, 128, 192, 255]));

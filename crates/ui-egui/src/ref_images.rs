@@ -31,8 +31,8 @@ thread_local! {
 // Codec features are unified across crates. Enabling bounded HDR preparation must
 // not route HDR through this synchronous whole-image canvas decoder.
 fn decode_reference(bytes: &[u8]) -> Option<image::DynamicImage> {
-    match image::guess_format(bytes).ok()? {
-        image::ImageFormat::Png | image::ImageFormat::Jpeg => image::load_from_memory(bytes).ok(),
+    match solidcraft_picture::format(bytes)? {
+        image::ImageFormat::Png | image::ImageFormat::Jpeg => solidcraft_picture::load(bytes).ok(),
         _ => None,
     }
 }

@@ -6,13 +6,15 @@ const SEMANTIC: [[u8; 4]; 8] = [*b"iCCP", *b"sRGB", *b"gAMA", *b"cHRM", *b"eXIf"
 pub(super) struct Markers([bool; 8]);
 
 impl Markers {
-    pub fn check(&self, info: &png::Info<'_>) -> Result<()> {
+    /// `exif`: whether the decoder side found an `eXIf` chunk (rusty_png keeps none, so the caller
+    /// reads it from the file with `solidcraft_picture::png_exif`).
+    pub fn check(&self, info: &png::Info<'_>, exif: bool) -> Result<()> {
         let parsed = [
             info.icc_profile.is_some(),
             info.srgb.is_some(),
             info.gama_chunk.is_some(),
             info.chrm_chunk.is_some(),
-            info.exif_metadata.is_some(),
+            exif,
             info.coding_independent_code_points.is_some(),
             info.mastering_display_color_volume.is_some(),
             info.content_light_level.is_some(),

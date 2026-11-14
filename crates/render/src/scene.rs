@@ -94,7 +94,5 @@ pub const SECTION_CAP: Rgb = Rgb(214, 128, 72);
 /// RGBA pixels (`w × h`) to PNG bytes.
 pub fn png(w: usize, h: usize, rgba: Vec<u8>) -> Option<Vec<u8>> {
     let img = image::RgbaImage::from_raw(u32::try_from(w).ok()?, u32::try_from(h).ok()?, rgba)?;
-    let mut buf = std::io::Cursor::new(Vec::new());
-    img.write_to(&mut buf, image::ImageFormat::Png).ok()?;
-    Some(buf.into_inner())
+    solidcraft_picture::png_bytes(img.width(), img.height(), image::ExtendedColorType::Rgba8, img.as_raw()).ok()
 }

@@ -246,8 +246,7 @@ pub fn picture(name: String, bytes: &[u8]) -> Result<Attachment, String> {
 }
 
 fn picture_within(name: String, bytes: &[u8], limit: usize) -> Result<Attachment, String> {
-    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| failed(&name, e))?;
-    let format = reader.format();
+    let format = solidcraft_picture::format(bytes);
     let mime = match format {
         Some(image::ImageFormat::Png) => Some("image/png"),
         Some(image::ImageFormat::Jpeg) => Some("image/jpeg"),
@@ -260,8 +259,7 @@ fn picture_within(name: String, bytes: &[u8], limit: usize) -> Result<Attachment
     limits.max_image_width = Some(MAX_DECODE_SIDE);
     limits.max_image_height = Some(MAX_DECODE_SIDE);
     limits.max_alloc = Some(1024 * 1024 * 1024);
-    reader.limits(limits);
-    let img = reader.decode().map_err(|e| failed(&name, e))?;
+    let img = solidcraft_picture::decode(bytes, &limits).map_err(|e| failed(&name, e))?;
     if img.width() == 0 || img.height() == 0 {
         return Err(refused("ui.agent_chat_file_empty_picture", &name, &[]));
     }
@@ -299,12 +297,11 @@ fn encoded(name: String, img: image::DynamicImage, limit: usize) -> Result<Attac
     let mut img = if img.width().max(img.height()) > MAX_SIDE { img.resize(MAX_SIDE, MAX_SIDE, image::imageops::FilterType::Triangle) } else { img };
     let opaque = opaque(&img);
     loop {
-        let mut png = Vec::new();
-        img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).map_err(|e| failed(&name, e))?;
+        let png = solidcraft_picture::encode(&img, image::ImageFormat::Png).map_err(|e| failed(&name, e))?;
         let mut sent = (png.len() <= limit).then_some(("image/png", png));
         if sent.is_none() && opaque {
-            let mut jpeg = Vec::new();
-            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 85).encode_image(&img.to_rgb8()).map_err(|e| failed(&name, e))?;
+            let rgb = img.to_rgb8();
+            let jpeg = solidcraft_picture::jpeg_bytes(rgb.width(), rgb.height(), image::ExtendedColorType::Rgb8, rgb.as_raw(), 85).map_err(|e| failed(&name, e))?;
             sent = (jpeg.len() <= limit).then_some(("image/jpeg", jpeg));
         }
         if let Some((mime, bytes)) = sent {

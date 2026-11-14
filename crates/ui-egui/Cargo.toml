@@ -18,9 +18,11 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 log = { workspace = true }
 web-time = { workspace = true }
-# gif, webp, bmp, tiff: pictures attached to an agent chat message (GIF and WebP go as they are,
-# BMP and TIFF as PNG).
-image = { workspace = true, features = ["jpeg", "ico", "gif", "webp", "bmp", "tiff"] }
+# Pictures are decoded and encoded by solidcraft-picture (Remade With Rust codecs for PNG, JPEG,
+# GIF and WebP). image keeps bmp and tiff (pictures attached to an agent chat message, sent as PNG)
+# and ico.
+image = { workspace = true, features = ["ico", "bmp", "tiff"] }
+solidcraft-picture = { workspace = true }
 ttf-parser = { workspace = true }
 # Right-to-left interface text (Hebrew): the Unicode Bidirectional Algorithm puts translated
 # strings in display order, which egui does not do itself (MIT OR Apache-2.0).
@@ -48,6 +50,8 @@ winreg = "0.56"
 
 [dev-dependencies]
 solidcraft-engine = { workspace = true, features = ["bundled-render-library"] }
+# Tests make and check pictures with image's own codecs, independent of the house ones.
+image = { workspace = true, features = ["png", "gif", "webp"] }
 # Parse the source guard structurally, including code after inline test modules.
 syn = { workspace = true, features = ["visit"] }
 # The catalog guard reads every UI source file as Rust tokens; already in the tree through

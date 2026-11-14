@@ -24,6 +24,12 @@ decoding state machines from image 0.25.10 (https://github.com/image-rs/image),
 MIT OR Apache-2.0. ATTRIBUTION.md describes the bounded/cancellable changes; the
 original licence texts are included in THIRD-PARTY-LICENSES.txt.
 
+PNG, GIF and WebP pictures are read and written with the Remade With Rust rusty_png, rusty_gif
+and rusty_webp crates (MIT OR Apache-2.0). JPEGs are read and written with the rusty_jpeg crate
+(Remade With Rust; (MIT OR Apache-2.0) AND the IJG License): this software is based in part on
+the work of the Independent JPEG Group. crates/picture is adapted from VectorCraft
+(MIT OR Apache-2.0).
+
 Most bundled assets are drawn in code or contributed originally; third-party fonts (Liberation Sans
 for sketch text, BIZ UDPGothic for web Japanese display) are licensed under SIL OFL 1.1. The
 per-file list is in ATTRIBUTION.md.

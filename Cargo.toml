@@ -31,6 +31,8 @@ solidcraft-space-mouse = { path = "crates/space-mouse" }
 solidcraft-mcp = { path = "crates/mcp" }
 solidcraft-derive = { path = "crates/derive" }
 solidcraft-3dx-client = { path = "crates/threedx-client" }
+# Remade With Rust picture codecs behind the image API (crates/picture)
+solidcraft-picture = { path = "crates/picture" }
 # test tooling: a dev-dependency only (xtask/src/layers.rs)
 solidcraft-testkit = { path = "crates/testkit" }
 
@@ -91,8 +93,21 @@ ttf-parser = { version = "0.25", default-features = false, features = ["std", "v
 nix = { version = "0.31", default-features = false, features = ["signal"] }
 
 # images
-image = { version = "0.25", default-features = false, features = ["png", "hdr"] }
-png = "0.18.1"
+# PNG, JPEG, GIF and WebP are read and written by the Remade With Rust codecs below, through
+# crates/picture. image stays as the pixel container, for Radiance HDR (here) and BMP, TIFF and ICO
+# (ui-egui), and its JPEG decoder (zune-jpeg; engine, render) only for JPEGs rusty_jpeg refuses.
+# (eframe and arboard still turn on image's own PNG codec for their icons and clipboard.)
+image = { version = "0.25", default-features = false, features = ["hdr"] }
+# Remade With Rust picture codecs (pure Rust, MIT OR Apache-2.0): rusty_png has image-png 0.17's
+# API, rusty_gif gif 0.14's (its quantizer is new), rusty_webp image-webp 0.2's.
+rusty_png = "0.3.2"
+rusty_gif = { version = "0.1.2", default-features = false, features = ["std", "raii_no_panic", "color_quant"] }
+rusty_webp = "0.1.3"
+# rusty_jpeg is jpeg-decoder + jpeg-encoder in one crate, (MIT OR Apache-2.0) AND IJG: NOTICE carries
+# the IJG acknowledgement. 0.4.7: decode at parity with zune-jpeg (Remade-With-Rust/remade_ffmpeg_rs#48).
+rusty_jpeg = "0.4.7"
+# render's streaming PNG writer and texture reader call the PNG codec directly, by this name.
+png = { package = "rusty_png", version = "0.3.2" }
 # LZW for GIF animations (MIT OR Apache-2.0, pure Rust; already in the tree through image's tiff).
 weezl = "0.1.12"
 # rasterises the UI icon SVGs (BSD-3-Clause, pure Rust, builds for wasm)

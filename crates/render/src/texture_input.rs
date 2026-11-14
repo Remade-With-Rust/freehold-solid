@@ -1,8 +1,8 @@
 //! Bounded texture admission, independent of documents, files, schedulers and GPU handles.
 //! This utility does not advertise texture/PBR support or define a persistent pack schema.
-use image::{ImageDecoder, ImageFormat, ImageReader, Limits};
+use image::{ImageFormat, Limits};
 use serde::{Deserialize, Serialize};
-use std::{io::Cursor, sync::Arc};
+use std::sync::Arc;
 
 pub mod normalization;
 
@@ -61,14 +61,13 @@ pub struct TextureSource {
     format: ImageFormat,
     info: TextureInfo,
 }
-fn reader(bytes: &[u8], format: ImageFormat) -> ImageReader<Cursor<&[u8]>> {
-    let mut reader = ImageReader::with_format(Cursor::new(bytes), format);
+/// The codec limits of texture decoding (solidcraft-picture: the Remade With Rust codecs).
+fn limits() -> Limits {
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_TEXTURE_EDGE);
     limits.max_image_height = Some(MAX_TEXTURE_EDGE);
     limits.max_alloc = Some(MAX_CODEC_BYTES);
-    reader.limits(limits);
-    reader
+    limits
 }
 fn guarded<T>(work: impl FnOnce() -> Result<T>) -> Result<T> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).map_err(|_| invalid("texture decoder failed"))?
@@ -77,7 +76,7 @@ fn admitted_format(bytes: &[u8], capacity: usize) -> Result<ImageFormat> {
     if bytes.is_empty() || bytes.len() > MAX_TEXTURE_BYTES || capacity > MAX_TEXTURE_BYTES {
         return Err(invalid("texture input must contain at most 16 MiB"));
     }
-    let format = image::guess_format(bytes).map_err(|_| invalid("texture must be PNG or JPEG"))?;
+    let format = solidcraft_picture::format(bytes).ok_or_else(|| invalid("texture must be PNG or JPEG"))?;
     if !matches!(format, ImageFormat::Png | ImageFormat::Jpeg) {
         return Err(invalid("texture must be PNG or JPEG; HDR uses the Radiance input utility"));
     }
@@ -101,17 +100,17 @@ impl TextureSource {
     pub fn new(bytes: Vec<u8>, role: MapRole) -> Result<Self> {
         let format = admitted_format(&bytes, bytes.capacity())?;
         let (width, height) = guarded(|| {
-            let mut decoder = reader(&bytes, format).into_decoder().map_err(|e| invalid(e.to_string()))?;
-            if !matches!(decoder.color_type(), image::ColorType::L8 | image::ColorType::La8 | image::ColorType::Rgb8 | image::ColorType::Rgba8) {
+            let header = solidcraft_picture::header(&bytes, format, &limits()).map_err(|e| invalid(e.to_string()))?;
+            if !matches!(header.color, image::ColorType::L8 | image::ColorType::La8 | image::ColorType::Rgb8 | image::ColorType::Rgba8) {
                 return Err(invalid("only 8-bit texture channels are supported"));
             }
-            if decoder.icc_profile().map_err(|e| invalid(e.to_string()))?.is_some() {
+            if header.icc.is_some() {
                 return Err(invalid("embedded ICC profiles need explicit color conversion before admission"));
             }
-            if decoder.orientation().map_err(|e| invalid(e.to_string()))? != image::metadata::Orientation::NoTransforms {
+            if header.orientation != image::metadata::Orientation::NoTransforms {
                 return Err(invalid("texture orientation must be normalized before admission"));
             }
-            Ok(decoder.dimensions())
+            Ok((header.width, header.height))
         })?;
         if width == 0 || height == 0 || width > MAX_TEXTURE_EDGE || height > MAX_TEXTURE_EDGE {
             return Err(invalid("texture dimensions exceed 2048x2048"));
@@ -129,7 +128,7 @@ impl TextureSource {
         if cancelled() {
             return Err(invalid("texture decoding cancelled"));
         }
-        let image = guarded(|| reader(&self.bytes, self.format).decode().map_err(|e| invalid(e.to_string())))?;
+        let image = guarded(|| solidcraft_picture::decode_as(&self.bytes, self.format, &limits()).map_err(|e| invalid(e.to_string())))?;
         if cancelled() {
             return Err(invalid("texture decoding cancelled"));
         }

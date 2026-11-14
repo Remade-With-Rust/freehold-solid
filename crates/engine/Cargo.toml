@@ -37,8 +37,11 @@ solidcraft-kernel = { workspace = true }
 solidcraft-doc = { workspace = true }
 solidcraft-io = { workspace = true }
 solidcraft-render = { workspace = true }
-# reference pictures for inspect.compare_picture (PNG and JPEG decode, PNG encode)
-image = { workspace = true, features = ["jpeg"] }
+# reference pictures for inspect.compare_picture (PNG and JPEG decode, PNG encode) and canvas
+# pictures: decoded and encoded by solidcraft-picture (Remade With Rust codecs); image is the
+# pixel container.
+image = { workspace = true }
+solidcraft-picture = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 toml_edit = "0.25"
@@ -49,6 +52,8 @@ log = { workspace = true }
 web-time = { workspace = true }
 
 [dev-dependencies]
+# Tests write and read reference pictures with image's own PNG codec, independent of the house one.
+image = { workspace = true, features = ["png"] }
 # Model-cache tests also run in a source tarball build (no git commit).
 solidcraft-io = { workspace = true, features = ["trust-unknown-source"] }
 # Normal CI exercises profiling assertions without enabling the production feature.

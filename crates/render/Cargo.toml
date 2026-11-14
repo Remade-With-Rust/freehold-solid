@@ -15,7 +15,10 @@ raytrace-cpu = []
 [dependencies]
 solidcraft-geom = { workspace = true }
 serde = { workspace = true }
+# image's JPEG decoder (zune-jpeg) only for JPEG textures rusty_jpeg refuses.
 image = { workspace = true, features = ["jpeg"] }
+solidcraft-picture = { workspace = true }
+rusty_jpeg = { workspace = true }
 moxcms = { workspace = true }
 png = { workspace = true }
 sha2 = { workspace = true }
@@ -24,6 +27,8 @@ weezl = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }
+# Tests write and read reference pictures with image's own PNG codec, independent of the house one.
+image = { workspace = true, features = ["png"] }
 
 [[example]]
 name = "cpu_resource_smoke"

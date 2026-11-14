@@ -277,12 +277,11 @@ fn icon(menu: &mut SlicerMenu, ctx: &egui::Context, e: &Entry) -> Option<egui::T
 /// An icon file (PNG or ICO) as a small square image.
 fn decode(bytes: &[u8]) -> Option<egui::ColorImage> {
     const SIDE: u32 = 48;
-    let reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
-    let (w, h) = reader.into_dimensions().ok()?;
+    let (w, h) = solidcraft_picture::dimensions(bytes).ok()?;
     if w == 0 || h == 0 || w > 4096 || h > 4096 {
         return None;
     }
-    let img = image::load_from_memory(bytes).ok()?;
+    let img = solidcraft_picture::load(bytes).ok()?;
     let small = image::imageops::resize(&img.to_rgba8(), SIDE, SIDE, image::imageops::FilterType::Lanczos3);
     Some(egui::ColorImage::from_rgba_unmultiplied([SIDE as usize, SIDE as usize], small.as_raw()))
 }
