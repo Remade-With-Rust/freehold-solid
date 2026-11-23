@@ -3242,7 +3242,7 @@ impl TessLater {
         };
         // Where the device may not make pipelines on two threads at once (DXC, OpenGL), or no
         // thread starts, it compiles now, as before.
-        let worker = threaded.then(|| std::thread::Builder::new().name("solidcraft tessellation".into()).spawn(compile.clone()).ok()).flatten();
+        let worker = threaded.then(|| std::thread::Builder::new().name("freehold-solid tessellation".into()).spawn(compile.clone()).ok()).flatten();
         if worker.is_none() {
             compile();
         }

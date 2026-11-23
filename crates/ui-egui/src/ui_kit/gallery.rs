@@ -682,7 +682,7 @@ const ELEMENTS: &[Element] = &[
     element!("help_icon", |ui, _| {
         ui.horizontal(|ui| {
             text(ui, "Anti-aliasing", Text::Hint("gallery_help"));
-            help_icon(ui, "Applies when SolidCraft restarts.");
+            help_icon(ui, "Applies when Freehold Solid restarts.");
         });
     }),
     element!("carousel", |ui, _| {
@@ -911,7 +911,7 @@ const ELEMENTS: &[Element] = &[
             "gallery:recovery",
             super::file_view::RecoveryMessage {
                 title: "1 design was recovered",
-                before_filename: " after SolidCraft closed unexpectedly: ",
+                before_filename: " after Freehold Solid closed unexpectedly: ",
                 filename: "enclosure-lid.sc",
                 after_filename: ", 2 minutes ago.",
             },

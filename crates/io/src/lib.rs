@@ -58,13 +58,13 @@ use solidcraft_doc::{Document, Metadata, ModelState};
 use solidcraft_geom::{MassProperties, Mesh, Vec3};
 
 /// Design file extension: new designs, autosaves and recovery files are written as `.sc`.
-pub const DESIGN_EXT: &str = "sc";
+pub const DESIGN_EXT: &str = "free-solid";
 /// The design extensions of earlier releases, newest first. Compatibility shim
 /// (docs/compatibility.md): such files still open everywhere a design opens, and Save keeps
 /// writing an opened file under its own name; new designs are saved as [`DESIGN_EXT`].
-pub const LEGACY_DESIGN_EXTS: [&str; 2] = ["solidcraft", "solvecraft"];
+pub const LEGACY_DESIGN_EXTS: [&str; 3] = ["sc", "solidcraft", "solvecraft"];
 /// Every extension a design file may have, current first.
-pub const DESIGN_EXTS: [&str; 3] = [DESIGN_EXT, LEGACY_DESIGN_EXTS[0], LEGACY_DESIGN_EXTS[1]];
+pub const DESIGN_EXTS: [&str; 4] = [DESIGN_EXT, LEGACY_DESIGN_EXTS[0], LEGACY_DESIGN_EXTS[1], LEGACY_DESIGN_EXTS[2]];
 
 /// Is this extension (without the dot) one a design file may have (`sc` or a legacy one), any case?
 pub fn is_design_ext(ext: &str) -> bool {
@@ -82,11 +82,13 @@ pub fn is_design_container_path(path: &std::path::Path) -> bool {
 }
 /// Drawing file extension: a drawing is a file of its own beside the designs it draws. Short and
 /// plain, as the browsers' file pickers take only ASCII letters, digits, `+` and `.`, up to 16 long.
-pub const DRAWING_EXT: &str = "scdwg";
+pub const DRAWING_EXT: &str = "free-solid-drawing";
+/// The drawing extension SolidCraft writes (Freehold): read, never written.
+pub const LEGACY_DRAWING_EXT: &str = "scdwg";
 
 /// Is this a drawing file name (`.scdwg`, any case)?
 pub fn is_drawing_path(path: &str) -> bool {
-    std::path::Path::new(path).extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(DRAWING_EXT))
+    std::path::Path::new(path).extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(DRAWING_EXT) || e.eq_ignore_ascii_case(LEGACY_DRAWING_EXT))
 }
 /// Largest design file read by default; the desktop app may raise it ([`limits`], #4086).
 pub const MAX_DESIGN_BYTES: usize = 256 << 20;
@@ -443,7 +445,7 @@ pub fn mass_properties(b: &solidcraft_kernel::Body) -> Result<Option<MassPropert
 pub fn stl_binary(meshes: &[Mesh], name: &str) -> Vec<u8> {
     let n: usize = meshes.iter().map(|m| m.triangles.len()).sum();
     let mut out = Vec::with_capacity(84 + n * 50);
-    let mut header = format!("SolidCraft STL {name}").into_bytes();
+    let mut header = format!("Freehold Solid STL {name}").into_bytes();
     header.resize(80, b' ');
     out.extend_from_slice(&header);
     out.extend_from_slice(&u32::try_from(n).unwrap_or(u32::MAX).to_le_bytes());
@@ -521,11 +523,11 @@ pub fn obj(meshes: &[(String, Mesh)]) -> String {
 /// material name cannot hold replaced by an underscore.
 pub fn obj_files(bodies: &[ObjBody<'_>], mtl_name: &str) -> ObjFiles {
     let materials = material_names(bodies);
-    let mut obj = String::from("# SolidCraft OBJ export (mm)\n");
+    let mut obj = String::from("# Freehold Solid OBJ export (mm)\n");
     let mut mtl = String::new();
     if materials.iter().any(|m| m.is_some()) {
         obj += &format!("mtllib {mtl_name}\n");
-        mtl = String::from("# SolidCraft material library\n");
+        mtl = String::from("# Freehold Solid material library\n");
     }
     let (mut vbase, mut nbase) = (1usize, 1usize);
     for (i, b) in bodies.iter().enumerate() {
@@ -865,13 +867,13 @@ pub fn read_design(bytes: &[u8]) -> Result<Document> {
     // Every DWG starts with its version (`AC1032`), whatever the file is called (#9328).
     if bytes.starts_with(b"AC1") {
         return Err(IoError::Invalid(
-            "this is a DWG file, which SolidCraft can't read: export the model as STEP and open that, or the drawing as DXF and use Insert DXF in a sketch".into(),
+            "this is a DWG file, which Freehold Solid can't read: export the model as STEP and open that, or the drawing as DXF and use Insert DXF in a sketch".into(),
         ));
     }
     let s = std::str::from_utf8(bytes).map_err(|_| IoError::Invalid("design file is not UTF-8 JSON".into()))?;
     // Only a file that isn't a design pays for asking whether it is a drawing.
     Document::from_json(s).map_err(|e| match file_kind(bytes) {
-        Ok(FileKind::Drawing) => IoError::Invalid("this file is a SolidCraft drawing, not a design: open it as a drawing".into()),
+        Ok(FileKind::Drawing) => IoError::Invalid("this file is a Freehold Solid drawing, not a design: open it as a drawing".into()),
         _ => e.into(),
     })
 }
@@ -1107,7 +1109,7 @@ mod tests {
         };
         let x = model_xml(export_with_metadata(&m.state(), &[], Format::ThreeMf, "t", &meta).unwrap());
         for want in [
-            "<metadata name=\"Application\">SolidCraft</metadata>\n <metadata name=\"Title\">ACME &lt;enclosures&gt;</metadata>",
+            "<metadata name=\"Application\">Freehold Solid</metadata>\n <metadata name=\"Title\">ACME &lt;enclosures&gt;</metadata>",
             "<metadata name=\"Designer\">Jane O&apos;Brien</metadata>",
             "<metadata name=\"Description\">Vented Gehäuse\nfor a Pi</metadata>",
             "<metadata name=\"LicenseTerms\">CC-BY-4.0</metadata>",
@@ -1120,7 +1122,7 @@ mod tests {
         }
         // Without properties the files are as they always were.
         let plain = String::from_utf8(export(&m.state(), &[], Format::Step, "t").unwrap()).unwrap();
-        assert!(plain.contains("FILE_DESCRIPTION(('SolidCraft model'),'2;1');\nFILE_NAME('t.step','',(''),(''),"));
+        assert!(plain.contains("FILE_DESCRIPTION(('Freehold Solid model'),'2;1');\nFILE_NAME('t.step','',(''),(''),"));
         assert!(!model_xml(export(&m.state(), &[], Format::ThreeMf, "t").unwrap()).contains("Title"));
     }
 
@@ -1183,8 +1185,8 @@ mod tests {
         assert_eq!(Format::from_name("new.sc").unwrap(), Format::Design);
         assert_eq!(Format::from_name("NEW.SC").unwrap(), Format::Design);
         assert!(is_design_path("/d/old.SOLVECRAFT") && is_design_path("older.solidcraft") && is_design_path("new.sc") && !is_design_path("a.step"));
-        assert_eq!(DESIGN_EXT, "sc");
-        assert_eq!(DESIGN_EXTS, ["sc", "solidcraft", "solvecraft"], "new extension first, then every older one");
+        assert_eq!(DESIGN_EXT, "free-solid");
+        assert_eq!(DESIGN_EXTS, ["free-solid", "sc", "solidcraft", "solvecraft"], "new extension first, then every older one");
         assert!(read_stl(&[0u8; 10]).is_err());
         let mut fake = vec![0u8; 84];
         fake[80..84].copy_from_slice(&u32::MAX.to_le_bytes());

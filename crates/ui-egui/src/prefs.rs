@@ -1431,7 +1431,7 @@ preference_settings! {
     agent_off_thread: bool = false, PAGE_ASSISTANT;
     /// Let AI agents connect: the localhost control channel (MCP) opens on the default port at
     /// start-up, unless `--control`/`SOLIDCRAFT_CONTROL_PORT` name one. Read at start-up.
-    agent_control: bool = true, PAGE_ASSISTANT;
+    agent_control: bool = false, PAGE_ASSISTANT;
     /// Add SolidCraft's MCP server to the AI apps installed on this computer at start-up
     /// ([`crate::ai_connect`]); off takes the entries out again.
     connect_ai_apps: bool = true, PAGE_ASSISTANT;
@@ -7979,12 +7979,12 @@ mod tests {
     /// "Let AI agents connect" is on for a new install and for preferences saved before it existed;
     /// an explicit off stays off.
     #[test]
-    fn agent_control_is_on_unless_saved_off() {
-        assert!(Prefs::default().agent_control);
+    fn agent_control_is_off_unless_turned_on() {
+        assert!(!Prefs::default().agent_control);
         let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
         app.preferences.agent_control = false;
         app.load_prefs(&serde_json::json!({ "preferences": { "msaa": 4 } }).to_string());
-        assert!(app.preferences.agent_control);
+        assert!(!app.preferences.agent_control);
         app.load_prefs(&serde_json::json!({ "preferences": { "agent_control": false } }).to_string());
         assert!(!app.preferences.agent_control);
     }
@@ -9178,11 +9178,11 @@ mod tests {
 
         let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
         app.open_path(&path);
-        assert!(app.stand_up.is_none(), "SolidCraft's own exports already have Z up");
+        assert!(app.stand_up.is_none(), "Freehold Solid's own exports already have Z up");
         // Another originating system is offered (asked in the dialog, without looking at how the
         // flat box rests).
         let text = std::fs::read_to_string(&path).unwrap();
-        std::fs::write(&path, text.replace("'SolidCraft','SolidCraft'", "'SolidCraft','Example CAD'")).unwrap();
+        std::fs::write(&path, text.replace("'Freehold Solid','Freehold Solid'", "'Freehold Solid','Example CAD'")).unwrap();
         app.preferences.stand_up_unknown = StandUpUnknown::Ask;
         app.open_path(&path);
         let offered = app.stand_up.clone().unwrap_or_default();

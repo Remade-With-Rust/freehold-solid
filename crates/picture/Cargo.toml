@@ -1,6 +1,6 @@
 [package]
 name = "solidcraft-picture"
-description = "SolidCraft raster pictures: PNG, JPEG, GIF and WebP read and written with the Remade With Rust codecs; other formats through image"
+description = "Freehold Solid raster pictures: PNG, JPEG, GIF and WebP read and written with the Remade With Rust codecs; other formats through image"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

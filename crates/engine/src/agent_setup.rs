@@ -96,9 +96,9 @@ pub const CLIENTS: &[&str] = &["opencode", "claude-desktop", "claude-code", "cur
 
 /// The server entries to write: `solidcraft`, and `solidcraft-live` with `--live`.
 fn servers(live: bool) -> Vec<(&'static str, Vec<&'static str>)> {
-    let mut v = vec![("solidcraft", vec!["mcp"])];
+    let mut v = vec![("freehold-solid", vec!["mcp"])];
     if live {
-        v.push(("solidcraft-live", vec!["mcp", "--connect", LIVE_ADDR]));
+        v.push(("freehold-solid-live", vec!["mcp", "--connect", LIVE_ADDR]));
     }
     v
 }
@@ -236,7 +236,7 @@ enum Verdict {
 fn is_solidcraft_cli(command: &str) -> bool {
     let name = command.rsplit(['/', '\\']).next().unwrap_or(command).to_ascii_lowercase();
     let stem = name.strip_suffix(".exe").unwrap_or(&name);
-    stem == "solidcraft-cli" || stem == "solvecraft-cli"
+    stem == "freehold-solid-cli"
 }
 
 /// The command and arguments of an entry, whether it spells them as `command` + `args` or as
@@ -617,7 +617,7 @@ fn configure_file(t: &Target, exe: &str, live: bool, dry_run: bool, mode: Mode) 
             Change::Updated => format!("updated the path of {name}"),
             Change::Unchanged => format!("{name} already set up"),
             Change::Removed => format!("removed {name}"),
-            Change::Custom => format!("{name} left as you have it (it is not a plain SolidCraft entry)"),
+            Change::Custom => format!("{name} left as you have it (it is not a plain Freehold Solid entry)"),
         })
         .collect();
     let said = said.join(", ");
@@ -711,7 +711,7 @@ pub fn quiet(env: &Env, exe: &str, remove: bool) -> Quiet {
         // Adding writes `solidcraft` only (plain `mcp` finds the app by itself); removing also
         // takes out a `solidcraft-live` that is ours.
         let Ok((_, changes)) = configure_file(&t, exe, remove, false, mode) else { continue };
-        if changes.iter().any(|(n, c)| *n == "solidcraft" && *c == Change::Added) {
+        if changes.iter().any(|(n, c)| *n == "freehold-solid" && *c == Change::Added) {
             q.added.push(t.client);
         }
         if changes.iter().any(|(_, c)| *c == Change::Removed) {
@@ -725,7 +725,7 @@ pub fn quiet(env: &Env, exe: &str, remove: bool) -> Quiet {
 mod tests {
     use super::*;
 
-    const EXE: &str = "/opt/solidcraft/solidcraft-cli";
+    const EXE: &str = "/opt/solidcraft/freehold-solid-cli";
 
     fn edit(text: &str, shape: Shape) -> (String, Vec<(&'static str, Change)>) {
         let mut t = text.to_owned();
@@ -736,15 +736,15 @@ mod tests {
     #[test]
     fn adds_to_an_empty_file_and_keeps_everything_else_byte_for_byte() {
         let (t, c) = edit("", Shape::McpServers);
-        assert_eq!(c, [("solidcraft", Change::Added)]);
+        assert_eq!(c, [("freehold-solid", Change::Added)]);
         let v: Value = serde_json::from_str(&t).unwrap();
-        assert_eq!(v["mcpServers"]["solidcraft"], json!({"command": EXE, "args": ["mcp"]}));
+        assert_eq!(v["mcpServers"]["freehold-solid"], json!({"command": EXE, "args": ["mcp"]}));
 
         let src = "{\n    \"zeta\": 1, // keep\n    \"mcpServers\": {\n        \"other\": {\"command\": \"o\"}\n    },\n    \"alpha\": [1,2]\n}\n";
         let (t, _) = edit(src, Shape::McpServers);
         // Only the new member was inserted: the original text is intact around it.
         assert!(
-            t.starts_with("{\n    \"zeta\": 1, // keep\n    \"mcpServers\": {\n        \"other\": {\"command\": \"o\"},\n        \"solidcraft\": {"),
+            t.starts_with("{\n    \"zeta\": 1, // keep\n    \"mcpServers\": {\n        \"other\": {\"command\": \"o\"},\n        \"freehold-solid\": {"),
             "{t}"
         );
         assert!(t.ends_with("    },\n    \"alpha\": [1,2]\n}\n"), "{t}");
@@ -761,38 +761,38 @@ mod tests {
 
     #[test]
     fn stale_path_is_updated_and_custom_entries_are_not() {
-        let old = r#"{"mcpServers": {"solidcraft": {"command": "C:\\Old\\solidcraft-cli.exe", "args": ["mcp"], "env": {"A": "1"}}}}"#;
+        let old = r#"{"mcpServers": {"freehold-solid": {"command": "C:\\Old\\freehold-solid-cli.exe", "args": ["mcp"], "env": {"A": "1"}}}}"#;
         let (t, c) = edit(old, Shape::McpServers);
-        assert_eq!(c, [("solidcraft", Change::Updated)]);
+        assert_eq!(c, [("freehold-solid", Change::Updated)]);
         let v: Value = serde_json::from_str(&t).unwrap();
-        assert_eq!(v["mcpServers"]["solidcraft"]["command"], EXE);
-        assert_eq!(v["mcpServers"]["solidcraft"]["env"], json!({"A": "1"}), "other fields stay");
+        assert_eq!(v["mcpServers"]["freehold-solid"]["command"], EXE);
+        assert_eq!(v["mcpServers"]["freehold-solid"]["env"], json!({"A": "1"}), "other fields stay");
 
         // The user added an argument: theirs.
-        let custom = r#"{"mcpServers": {"solidcraft": {"command": "/x/solidcraft-cli", "args": ["mcp", "--allow-any-path"]}}}"#;
+        let custom = r#"{"mcpServers": {"freehold-solid": {"command": "/x/freehold-solid-cli", "args": ["mcp", "--allow-any-path"]}}}"#;
         let (t, c) = edit(custom, Shape::McpServers);
-        assert_eq!(c, [("solidcraft", Change::Custom)]);
+        assert_eq!(c, [("freehold-solid", Change::Custom)]);
         assert_eq!(t.trim_end(), custom);
         // Another program under that name: theirs.
-        let other = r#"{"mcpServers": {"solidcraft": {"command": "node", "args": ["mcp"]}}}"#;
-        assert_eq!(edit(other, Shape::McpServers).1, [("solidcraft", Change::Custom)]);
+        let other = r#"{"mcpServers": {"freehold-solid": {"command": "node", "args": ["mcp"]}}}"#;
+        assert_eq!(edit(other, Shape::McpServers).1, [("freehold-solid", Change::Custom)]);
         // Already right: the text is untouched.
-        let same = format!(r#"{{"mcpServers": {{"solidcraft": {{"command": "{EXE}", "args": ["mcp"]}}}}}}"#);
+        let same = format!(r#"{{"mcpServers": {{"freehold-solid": {{"command": "{EXE}", "args": ["mcp"]}}}}}}"#);
         let (t, c) = edit(&same, Shape::McpServers);
-        assert_eq!((t.trim_end(), c), (same.as_str(), vec![("solidcraft", Change::Unchanged)]));
+        assert_eq!((t.trim_end(), c), (same.as_str(), vec![("freehold-solid", Change::Unchanged)]));
     }
 
     #[test]
     fn opencode_entries_use_one_command_array() {
         let (t, _) = edit("{\"mcp\": {}}", Shape::OpenCode);
         let v: Value = serde_json::from_str(&t).unwrap();
-        assert_eq!(v["mcp"]["solidcraft"], json!({"type": "local", "command": [EXE, "mcp"], "enabled": true}));
-        let stale = r#"{"mcp": {"solidcraft": {"type": "local", "command": ["/old/solidcraft-cli", "mcp"], "enabled": false}}}"#;
+        assert_eq!(v["mcp"]["freehold-solid"], json!({"type": "local", "command": [EXE, "mcp"], "enabled": true}));
+        let stale = r#"{"mcp": {"freehold-solid": {"type": "local", "command": ["/old/freehold-solid-cli", "mcp"], "enabled": false}}}"#;
         let (t, c) = edit(stale, Shape::OpenCode);
-        assert_eq!(c, [("solidcraft", Change::Updated)]);
+        assert_eq!(c, [("freehold-solid", Change::Updated)]);
         let v: Value = serde_json::from_str(&t).unwrap();
-        assert_eq!(v["mcp"]["solidcraft"]["command"], json!([EXE, "mcp"]));
-        assert_eq!(v["mcp"]["solidcraft"]["enabled"], false);
+        assert_eq!(v["mcp"]["freehold-solid"]["command"], json!([EXE, "mcp"]));
+        assert_eq!(v["mcp"]["freehold-solid"]["enabled"], false);
     }
 
     #[test]
@@ -807,35 +807,35 @@ mod tests {
         let src = "# my codex\nmodel = \"x\"\n\n[mcp_servers.other]\ncommand = \"o\" # mine\n";
         let mut t = src.to_owned();
         let c = edit_toml(&mut t, EXE, true, Mode::Add).unwrap();
-        assert_eq!(c, [("solidcraft", Change::Added), ("solidcraft-live", Change::Added)]);
+        assert_eq!(c, [("freehold-solid", Change::Added), ("freehold-solid-live", Change::Added)]);
         assert!(t.starts_with(src), "{t}");
-        assert!(t.contains("[mcp_servers.solidcraft]") && t.contains(&format!("command = \"{EXE}\"")), "{t}");
+        assert!(t.contains("[mcp_servers.freehold-solid]") && t.contains(&format!("command = \"{EXE}\"")), "{t}");
         // Stale path, then a user-changed entry.
-        let mut stale = "[mcp_servers.solidcraft]\ncommand = \"/old/solidcraft-cli\"\nargs = [\"mcp\"]\nstartup_timeout_sec = 30\n".to_owned();
-        assert_eq!(edit_toml(&mut stale, EXE, false, Mode::Add).unwrap(), [("solidcraft", Change::Updated)]);
+        let mut stale = "[mcp_servers.freehold-solid]\ncommand = \"/old/freehold-solid-cli\"\nargs = [\"mcp\"]\nstartup_timeout_sec = 30\n".to_owned();
+        assert_eq!(edit_toml(&mut stale, EXE, false, Mode::Add).unwrap(), [("freehold-solid", Change::Updated)]);
         assert!(stale.contains("startup_timeout_sec = 30") && stale.contains(EXE), "{stale}");
-        let mut custom = "[mcp_servers.solidcraft]\ncommand = \"/x/solidcraft-cli\"\nargs = [\"mcp\", \"--headless\"]\n".to_owned();
+        let mut custom = "[mcp_servers.freehold-solid]\ncommand = \"/x/freehold-solid-cli\"\nargs = [\"mcp\", \"--headless\"]\n".to_owned();
         let before = custom.clone();
-        assert_eq!(edit_toml(&mut custom, EXE, false, Mode::Add).unwrap(), [("solidcraft", Change::Custom)]);
+        assert_eq!(edit_toml(&mut custom, EXE, false, Mode::Add).unwrap(), [("freehold-solid", Change::Custom)]);
         assert_eq!(custom, before);
         // An empty file works too.
         let mut empty = String::new();
         edit_toml(&mut empty, EXE, false, Mode::Add).unwrap();
-        assert!(empty.contains("[mcp_servers.solidcraft]"), "{empty}");
+        assert!(empty.contains("[mcp_servers.freehold-solid]"), "{empty}");
     }
 
     #[test]
     fn removing_takes_out_only_our_entries_and_keeps_the_rest() {
-        let src = "{\n  \"mcpServers\": {\n    \"a\": {\"command\": \"x\"},\n    \"solidcraft\": {\"command\": \"/old/solidcraft-cli\", \"args\": [\"mcp\"]},\n    \"solidcraft-live\": {\"command\": \"/old/solidcraft-cli\", \"args\": [\"mcp\", \"--connect\", \"127.0.0.1:7878\"]}\n  },\n  \"k\": 1\n}\n";
+        let src = "{\n  \"mcpServers\": {\n    \"a\": {\"command\": \"x\"},\n    \"freehold-solid\": {\"command\": \"/old/freehold-solid-cli\", \"args\": [\"mcp\"]},\n    \"freehold-solid-live\": {\"command\": \"/old/freehold-solid-cli\", \"args\": [\"mcp\", \"--connect\", \"127.0.0.1:7878\"]}\n  },\n  \"k\": 1\n}\n";
         let mut t = src.to_owned();
         let c = edit_json(&mut t, Shape::McpServers, EXE, true, Mode::Remove).unwrap();
-        assert_eq!(c, [("solidcraft", Change::Removed), ("solidcraft-live", Change::Removed)]);
+        assert_eq!(c, [("freehold-solid", Change::Removed), ("freehold-solid-live", Change::Removed)]);
         let v: Value = serde_json::from_str(&t).unwrap();
         assert_eq!(v, json!({"mcpServers": {"a": {"command": "x"}}, "k": 1}));
         // The user's own entry stays.
-        let mut mine = r#"{"mcpServers": {"solidcraft": {"command": "node", "args": ["mcp"]}}}"#.to_owned();
+        let mut mine = r#"{"mcpServers": {"freehold-solid": {"command": "node", "args": ["mcp"]}}}"#.to_owned();
         let before = mine.clone();
-        assert_eq!(edit_json(&mut mine, Shape::McpServers, EXE, true, Mode::Remove).unwrap(), [("solidcraft", Change::Custom)]);
+        assert_eq!(edit_json(&mut mine, Shape::McpServers, EXE, true, Mode::Remove).unwrap(), [("freehold-solid", Change::Custom)]);
         assert_eq!(mine.trim_end(), before);
         // Nothing there: nothing happens, no list is created.
         let mut none = "{\"k\": 1}".to_owned();
@@ -843,9 +843,9 @@ mod tests {
         assert_eq!(none.trim_end(), "{\"k\": 1}");
         // TOML.
         let mut toml =
-            "[mcp_servers.other]\ncommand = \"o\"\n\n[mcp_servers.solidcraft]\ncommand = \"/old/solidcraft-cli\"\nargs = [\"mcp\"]\n".to_owned();
-        assert_eq!(edit_toml(&mut toml, EXE, false, Mode::Remove).unwrap(), [("solidcraft", Change::Removed)]);
-        assert!(toml.contains("[mcp_servers.other]") && !toml.contains("solidcraft"), "{toml}");
+            "[mcp_servers.other]\ncommand = \"o\"\n\n[mcp_servers.freehold-solid]\ncommand = \"/old/freehold-solid-cli\"\nargs = [\"mcp\"]\n".to_owned();
+        assert_eq!(edit_toml(&mut toml, EXE, false, Mode::Remove).unwrap(), [("freehold-solid", Change::Removed)]);
+        assert!(toml.contains("[mcp_servers.other]") && !toml.contains("freehold-solid"), "{toml}");
     }
 
     fn config_dir(label: &str) -> PathBuf {
@@ -866,18 +866,18 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&backup).unwrap(), original);
         let changed_by_client = std::fs::read_to_string(&target.file).unwrap().replace("true", "false");
         std::fs::write(&target.file, &changed_by_client).unwrap();
-        configure_file(&target, "/new/solidcraft-cli", false, false, Mode::Add).unwrap();
+        configure_file(&target, "/new/freehold-solid-cli", false, false, Mode::Add).unwrap();
         assert_eq!(std::fs::read_to_string(&backup).unwrap(), changed_by_client);
         let current = std::fs::read_to_string(&target.file).unwrap();
-        assert!(current.contains("false") && current.contains("/new/solidcraft-cli"));
+        assert!(current.contains("false") && current.contains("/new/freehold-solid-cli"));
         // A no-op or dry run must leave both the file and its backup alone.
-        configure_file(&target, "/new/solidcraft-cli", false, false, Mode::Add).unwrap();
-        configure_file(&target, "/future/solidcraft-cli", false, true, Mode::Add).unwrap();
+        configure_file(&target, "/new/freehold-solid-cli", false, false, Mode::Add).unwrap();
+        configure_file(&target, "/future/freehold-solid-cli", false, true, Mode::Add).unwrap();
         assert_eq!(std::fs::read_to_string(&target.file).unwrap(), current);
         assert_eq!(std::fs::read_to_string(&backup).unwrap(), changed_by_client);
-        configure_file(&target, "/new/solidcraft-cli", false, false, Mode::Remove).unwrap();
+        configure_file(&target, "/new/freehold-solid-cli", false, false, Mode::Remove).unwrap();
         assert_eq!(std::fs::read_to_string(&backup).unwrap(), current);
-        assert!(!std::fs::read_to_string(&target.file).unwrap().contains("solidcraft"));
+        assert!(!std::fs::read_to_string(&target.file).unwrap().contains("freehold-solid"));
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -948,16 +948,16 @@ mod tests {
         let q = quiet(&env, EXE, false);
         assert_eq!(q.added, ["cursor", "gemini"]);
         let t = std::fs::read_to_string(h.join(".cursor/mcp.json")).unwrap();
-        assert!(t.contains("\"solidcraft\"") && !t.contains("solidcraft-live"), "{t}");
+        assert!(t.contains("\"freehold-solid\"") && !t.contains("freehold-solid-live"), "{t}");
         // A second run changes nothing and names nobody.
         assert_eq!(quiet(&env, EXE, false), Quiet::default());
         // An old path is refreshed without being called new.
-        std::fs::write(h.join(".cursor/mcp.json"), t.replace(EXE, "/gone/solidcraft-cli")).unwrap();
+        std::fs::write(h.join(".cursor/mcp.json"), t.replace(EXE, "/gone/freehold-solid-cli")).unwrap();
         assert_eq!(quiet(&env, EXE, false), Quiet::default());
         assert!(std::fs::read_to_string(h.join(".cursor/mcp.json")).unwrap().contains(EXE));
         // Turning it off takes the entries out again.
         assert_eq!(quiet(&env, EXE, true).removed, ["cursor", "gemini"]);
-        assert!(!std::fs::read_to_string(h.join(".cursor/mcp.json")).unwrap().contains("solidcraft"));
+        assert!(!std::fs::read_to_string(h.join(".cursor/mcp.json")).unwrap().contains("freehold-solid"));
         let _ = std::fs::remove_dir_all(&h);
     }
 }

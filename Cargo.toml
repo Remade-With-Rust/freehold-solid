@@ -9,7 +9,7 @@ version = "0.30.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.95"
-authors = ["SolidCraft contributors"]
+authors = ["Freehold Solid contributors"]
 repository = "https://github.com/bherbruck/solidcraft"
 
 [workspace.dependencies]
@@ -171,7 +171,7 @@ codegen-units = 16
 # binary). See docs/crash-reports.md.
 debug = "line-tables-only"
 
-# truck-shapeops with SolidCraft fixes (Apache-2.0, see vendor/truck-shapeops and ATTRIBUTION.md).
+# truck-shapeops with Freehold Solid fixes (Apache-2.0, see vendor/truck-shapeops and ATTRIBUTION.md).
 [patch.crates-io]
 # Remade With Rust: serde_json fork with byte-identical output, for the whole dependency graph.
 serde_json = { git = "https://github.com/Remade-With-Rust/rusty_json_turbo", rev = "fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34" }

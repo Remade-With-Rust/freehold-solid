@@ -44,12 +44,12 @@ pub static COMMANDS: &[CommandSpec] = &[
         .icon("export")
         .noundo()
         .doc_only()
-        .params("name, path?: file → profile (a `solidcraft-profile/1` document), written to `path` when given; never opens a dialog"),
+        .params("name, path?: file → profile (a `freehold-solid-profile/1` document), written to `path` when given; never opens a dialog"),
     CommandSpec::new("settings.profile.import", "Import Settings Profile", import)
         .icon("import")
         .noundo()
         .doc_only()
-        .params("path: file | profile: `solidcraft-profile/1` document, name?: 1..64 characters → name; adds the profile without switching to it"),
+        .params("path: file | profile: `freehold-solid-profile/1` document, name?: 1..64 characters → name; adds the profile without switching to it"),
 ];
 
 /// A profile name as given: trimmed, 1 to [`MAX_PROFILE_NAME`] characters, no control characters.
@@ -109,7 +109,7 @@ fn import(_s: &mut Session, p: &Value) -> Result<Value> {
     let (key, value) = match (path_param(cmd, p)?, p.get("profile")) {
         (Some(path), None) => ("path", json!(path)),
         (None, Some(profile)) if profile.is_object() => ("profile", profile.clone()),
-        _ => return Err(bad(cmd, "give either `path` or `profile` (a `solidcraft-profile/1` document)")),
+        _ => return Err(bad(cmd, "give either `path` or `profile` (a `freehold-solid-profile/1` document)")),
     };
     out.insert(key.into(), value);
     if p.get("name").is_some_and(|name| !name.is_null()) {
@@ -140,7 +140,7 @@ mod tests {
     #[test]
     fn import_takes_a_path_or_a_document_but_not_both() {
         assert_eq!(run("settings.profile.import", json!({"path":"/tmp/p.json"})).unwrap(), json!({"path":"/tmp/p.json"}));
-        let doc = json!({"format":"solidcraft-profile/1"});
+        let doc = json!({"format":"freehold-solid-profile/1"});
         assert_eq!(run("settings.profile.import", json!({"profile":doc, "name":"B"})).unwrap(), json!({"profile":doc, "name":"B"}));
         assert!(run("settings.profile.import", json!({"path":"/tmp/p.json", "profile":doc})).is_err());
         assert!(run("settings.profile.import", json!({"profile":"text"})).is_err());

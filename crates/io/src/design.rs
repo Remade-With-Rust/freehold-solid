@@ -18,9 +18,11 @@ use solidcraft_doc::{Document, FeatureKind, MeshData};
 
 use crate::{IoError, Result, design_metadata::replace};
 
-const VERSION: &str = "solidcraft-container/1";
+const VERSION: &str = "freehold-solid-container/1";
+/// The container marker SolidCraft writes (Freehold): read, never written.
+const UPSTREAM_VERSION: &str = "solidcraft-container/1";
 const LEGACY_VERSION: &str = "solvecraft-container/1";
-const PREVIEW_VERSION: &str = "solidcraft-preview/1";
+const PREVIEW_VERSION: &str = "freehold-solid-preview/1";
 const MAX_ENTRIES: usize = 10_000;
 /// The design file limit in force ([`crate::limits`]): the largest design file read or saved.
 fn max_design() -> usize {
@@ -642,7 +644,7 @@ pub fn read_design_preview(bytes: &[u8]) -> Option<DesignPreview> {
 
 fn read_preview<R: Read + Seek>(reader: &mut PackageReader<R>) -> Result<DesignPreview> {
     let container: Value = serde_json::from_slice(&reader.limited_part("container.json", 4096)?).map_err(invalid)?;
-    if !matches!(container.get("format").and_then(Value::as_str), Some(VERSION | LEGACY_VERSION)) {
+    if !matches!(container.get("format").and_then(Value::as_str), Some(VERSION | UPSTREAM_VERSION | LEGACY_VERSION)) {
         return Err(invalid("unsupported container version"));
     }
     let manifest: Value = serde_json::from_slice(&reader.limited_part("cache/preview.json", 65_536)?).map_err(invalid)?;
@@ -815,7 +817,7 @@ fn is_container_source(source: &mut FileSource) -> Result<bool> {
 
 fn read_document<R: Read + Seek>(reader: &mut PackageReader<R>) -> Result<Document> {
     if drawing::container_kind(reader)? == FileKind::Drawing {
-        return Err(IoError::Invalid("this file is a SolidCraft drawing, not a design: open it as a drawing".into()));
+        return Err(IoError::Invalid("this file is a Freehold Solid drawing, not a design: open it as a drawing".into()));
     }
     let bytes = reader.document(max_design())?;
     check_hdr_manifest(&bytes)?;
@@ -2301,7 +2303,7 @@ mod tests {
                 solidcraft_kernel::box_solid(corner, corner + Vec3::new(10.0, 10.0, 10.0)).unwrap()
             })
             .collect();
-        let step = solidcraft_kernel::step_export(&bodies.iter().collect::<Vec<_>>(), "SolidCraft storage benchmark").unwrap();
+        let step = solidcraft_kernel::step_export(&bodies.iter().collect::<Vec<_>>(), "Freehold Solid storage benchmark").unwrap();
         let mut doc = Document::new("Generated STEP benchmark");
         doc.add_feature(FeatureKind::Import { file: "generated.step".into(), step: step.into(), components: Vec::new(), skip: Vec::new() }, None)
             .unwrap();
@@ -2359,3 +2361,7 @@ mod tests {
         eprintln!("{label}: median atomic-save ms json={:.3} container={:.3}", saves[0][4], saves[1][4]);
     }
 }
+
+#[cfg(test)]
+#[path = "design/freehold_names_tests.rs"]
+mod freehold_names_tests;

@@ -49,7 +49,7 @@
       "ior": "The shared dielectric_ior value 1.5 is an unmeasured preview control. It affects the nonmetal fraction reflection only and does not enable refraction.",
       "advanced_values": "Advanced numeric controls are original illustrative geometry or appearance inputs. They do not define engineering, manufacturing or mission requirements.",
       "unknown_optics": "Spectral constants, optical thicknesses and scattering data remain unspecified where listed under unknown_optical_inputs.",
-      "units": "Procedural geometry uses millimetres; angles use radians; SolidCraft geometry is Z-up.",
+      "units": "Procedural geometry uses millimetres; angles use radians; Freehold Solid geometry is Z-up.",
       "capability_references": "CAP IDs refer to docs/render-materials/capabilities.json. They describe target requirements, not proof that a runtime implements them.",
       "physical_material_separation": "No density, modulus, conductivity, friction, thermal emissivity, electrical performance, sealing or flight-readiness data is assigned.",
       "lunar_surfaces": "Lunar dust targets are granular deposits or particulate geometry in vacuum, never terrestrial airborne fog.",

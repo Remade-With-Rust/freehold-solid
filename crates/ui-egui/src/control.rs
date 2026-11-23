@@ -2317,7 +2317,7 @@ mod tests {
         assert_eq!(call("ui.screenshot", json!({"path": at(&root, "b.png")}), true)["ok"], true);
         // Settings profiles are read and written by the app, not the engine, and stay inside too (#11362).
         let profile = |id: &str, params: Value| json!({"command": id, "params": params});
-        let poc = json!({"format": "solidcraft-profile/1", "name": "scope-poc"});
+        let poc = json!({"format": "freehold-solid-profile/1", "name": "scope-poc"});
         assert_eq!(call("engine.execute", profile("settings.profile.import", json!({"profile": poc})), true)["ok"], true);
         let inside = json!({"name": "scope-poc", "path": at(&root, "p.json")});
         assert_eq!(call("engine.execute", profile("settings.profile.export", inside), true)["ok"], true);

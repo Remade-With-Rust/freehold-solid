@@ -21,7 +21,9 @@ use solidcraft_engine::{MAX_PROFILE_NAME, profile_name};
 use crate::{SolveApp, prefs, theme_files, ui_kit};
 
 /// The format tag of a profile document.
-pub const FORMAT: &str = "solidcraft-profile/1";
+pub const FORMAT: &str = "freehold-solid-profile/1";
+/// The profile format SolidCraft writes (Freehold): read, never written.
+pub const UPSTREAM_FORMAT: &str = "solidcraft-profile/1";
 /// Most profiles kept.
 pub const MAX_PROFILES: usize = 32;
 /// Most bytes read from a profile file.
@@ -268,9 +270,9 @@ fn theme_id(id: &str) -> Option<&str> {
 /// name are required; unknown keys, preferences this version can't read, and themes that fail
 /// their checks are dropped; lists and texts are capped.
 pub fn sanitize(v: &Value) -> Result<Value, String> {
-    let o = v.as_object().ok_or("not a SolidCraft settings profile")?;
-    if o.get("format").and_then(Value::as_str) != Some(FORMAT) {
-        return Err(format!("not a SolidCraft settings profile: `format` must be \"{FORMAT}\""));
+    let o = v.as_object().ok_or("not a Freehold Solid settings profile")?;
+    if !matches!(o.get("format").and_then(Value::as_str), Some(FORMAT | UPSTREAM_FORMAT)) {
+        return Err(format!("not a Freehold Solid settings profile: `format` must be \"{FORMAT}\""));
     }
     let name = o
         .get("name")
@@ -582,7 +584,7 @@ pub(crate) fn section(app: &mut SolveApp, ui: &mut egui::Ui) {
                                 match action {
                                     "export" => {
                                         let name = name.clone();
-                                        app.pick_save(&format!("{name}.solidcraft-profile.json"), &["json"], move |app, path| {
+                                        app.pick_save(&format!("{name}.freehold-solid-profile.json"), &["json"], move |app, path| {
                                             if let Some(path) = path {
                                                 act(app, "settings.profile.export", json!({ "name": name, "path": path }), "prefs.profile_exported");
                                             }

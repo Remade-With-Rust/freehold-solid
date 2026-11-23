@@ -61,7 +61,7 @@ const MAX_ASSETS: usize = 400;
 const TAB_ROOM: f32 = 300.0;
 
 /// The Linux app ID (Flatpak, desktop files).
-pub const APP_ID: &str = "io.tangencylabs.solidcraft";
+pub const APP_ID: &str = "network.mata.freehold.solid";
 
 /// Why a check failed. Automatic checks never show it; Check now does.
 #[derive(Clone, Debug, PartialEq)]
@@ -224,7 +224,7 @@ pub fn detect(p: &Probe) -> InstallKind {
             if installed || under("ProgramFiles") || under("ProgramW6432") || under("ProgramFiles(x86)") {
                 return InstallKind::WindowsMsi;
             }
-            if exe.parent().is_some_and(|d| (p.exists)(&d.join("solidcraft-cli.exe"))) {
+            if exe.parent().is_some_and(|d| (p.exists)(&d.join("freehold-solid-cli.exe"))) {
                 return InstallKind::WindowsPortable;
             }
             InstallKind::WindowsExe
@@ -274,7 +274,7 @@ pub fn this_install() -> InstallKind {
 /// The folder the Windows installer recorded (solidcraft.wxs writes it for upgrades), if any.
 #[cfg(windows)]
 fn msi_install_dir() -> Option<PathBuf> {
-    let key = winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE).open_subkey(r"Software\SolidCraft").ok()?;
+    let key = winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE).open_subkey(r"Software\Freehold Solid").ok()?;
     key.get_value::<String, _>("InstallDir").ok().map(PathBuf::from)
 }
 
@@ -290,7 +290,7 @@ fn msi_install_dir() -> Option<PathBuf> {
 pub const MANAGED_ENV: &str = "SOLIDCRAFT_MANAGED_BY";
 
 /// The ArtCraft Launcher's name, shown when its install record (not the variable) says it manages this copy.
-const LAUNCHER_NAME: &str = "ArtCraft Launcher";
+const LAUNCHER_NAME: &str = "MATA";
 
 /// The key the launcher files SolidCraft under in its `installed.json`.
 const LAUNCHER_APP_ID: &str = "solidcraft";
@@ -337,9 +337,9 @@ pub fn record_matches(bytes: &[u8], places: &[PathBuf], ignore_case: bool) -> bo
 fn launcher_record_path(os: &str, env: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
     let var = |k: &str| env(k).filter(|v| !v.trim().is_empty()).map(PathBuf::from);
     let (base, dir) = match os {
-        "windows" => (var("LOCALAPPDATA")?, "ArtCraft Launcher"),
-        "macos" => (var("HOME")?.join("Library/Application Support"), "ArtCraft Launcher"),
-        _ => (var("XDG_DATA_HOME").or_else(|| var("HOME").map(|h| h.join(".local/share")))?, "artcraft-launcher"),
+        "windows" => (var("LOCALAPPDATA")?, "MATA"),
+        "macos" => (var("HOME")?.join("Library/Application Support"), "MATA"),
+        _ => (var("XDG_DATA_HOME").or_else(|| var("HOME").map(|h| h.join(".local/share")))?, "mata"),
     };
     Some(base.join(dir).join("installed.json"))
 }
@@ -462,7 +462,7 @@ pub fn asset_name(kind: &InstallKind, arch: &str, version: &str) -> Option<Strin
         InstallKind::WindowsMsi => format!("solidcraft-windows-{}.msi", windows?),
         InstallKind::WindowsPortable => format!("solidcraft-windows-{}-portable.zip", windows?),
         // Only x64 has the lone .exe; elsewhere the portable zip is the same thing.
-        InstallKind::WindowsExe if windows == Some("x64") => format!("SolidCraft-{version}-windows-x64.exe"),
+        InstallKind::WindowsExe if windows == Some("x64") => format!("Freehold Solid-{version}-windows-x64.exe"),
         InstallKind::WindowsExe => format!("solidcraft-windows-{}-portable.zip", windows?),
         InstallKind::MacApp(_) => "solidcraft-macos-universal.dmg".into(),
         InstallKind::Dev | InstallKind::Web | InstallKind::Other => return None,
@@ -529,7 +529,7 @@ impl Release {
             })
             .collect();
         Ok(Release {
-            name: Some(s("name")).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| format!("SolidCraft {tag}")),
+            name: Some(s("name")).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| format!("Freehold Solid {tag}")),
             tag,
             notes,
             page,

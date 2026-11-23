@@ -146,7 +146,7 @@ fn device_limits(supported: wgpu::Limits) -> Result<wgpu::Limits> {
 fn open_device(adapter: &wgpu::Adapter) -> Result<(wgpu::Device, wgpu::Queue)> {
     let required_limits = device_limits(adapter.limits())?;
     pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        label: Some("solidcraft progressive path"),
+        label: Some("freehold-solid progressive path"),
         required_features: crate::depth_features(adapter),
         required_limits,
         ..Default::default()

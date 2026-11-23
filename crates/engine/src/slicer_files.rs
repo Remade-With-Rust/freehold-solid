@@ -20,11 +20,11 @@ pub fn dir() -> Option<PathBuf> {
     }
     let env = |k: &str| std::env::var_os(k).filter(|d| !d.is_empty()).map(PathBuf::from);
     let (root, name) = if cfg!(windows) {
-        (env("LOCALAPPDATA")?, "SolidCraft")
+        (env("LOCALAPPDATA")?, "Freehold Solid")
     } else if cfg!(target_os = "macos") {
-        (env("HOME")?.join("Library/Caches"), "SolidCraft")
+        (env("HOME")?.join("Library/Caches"), "Freehold Solid")
     } else {
-        (env("XDG_CACHE_HOME").or_else(|| env("HOME").map(|h| h.join(".cache")))?, "solidcraft")
+        (env("XDG_CACHE_HOME").or_else(|| env("HOME").map(|h| h.join(".cache")))?, "freehold-solid")
     };
     Some(root.join(name).join("slicer"))
 }

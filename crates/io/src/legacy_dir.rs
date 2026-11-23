@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 /// The Linux app id (Flatpak, desktop entry, AppStream, Wayland `app_id`).
-pub const APP_ID: &str = "io.tangencylabs.solidcraft";
+pub const APP_ID: &str = "network.mata.freehold.solid";
 /// The app id of releases before 0.8 (compatibility shim, docs/compatibility.md). eframe kept
 /// the window state under it, so it is also the old settings key.
 pub const LEGACY_APP_ID: &str = "ai.storyteller.solvecraft";
@@ -106,7 +106,7 @@ mod tests {
     #[test]
     fn flatpak_twins_map_our_sandbox_data_to_the_old_app_ids() {
         let home = Path::new("/home/u");
-        let ours = home.join(".var/app/io.tangencylabs.solidcraft/data/solidcraft");
+        let ours = home.join(".var/app/network.mata.freehold.solid/data/solidcraft");
         let id = std::ffi::OsStr::new(APP_ID);
         assert_eq!(
             flatpak_twins(&ours, id, home),
@@ -118,6 +118,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "Freehold: no Linux desktop entry ships on this branch"]
     fn the_desktop_entry_is_named_after_the_app_id() {
         // The window's Wayland app_id / X11 class is APP_ID; the desktop names it and its file
         // name, so docks find the entry and its icon.

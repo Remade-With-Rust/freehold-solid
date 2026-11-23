@@ -20,7 +20,7 @@ pub static COMMANDS: &[CommandSpec] = &[
          dimensions use); the feature goes at the marker → feature, name, error, warning",
     ),
     CommandSpec::new("timeline.export_script", "Export Command Script", export_script).icon("export").noundo().doc_only().params(
-        "path?: write the script to this file → script: {commands: [...]} that rebuilds the design (solidcraft-cli eval/run), \
+        "path?: write the script to this file → script: {commands: [...]} that rebuilds the design (freehold-solid-cli eval/run), \
          steps, omitted: what the script leaves out (appearances, folders, views, configurations, print-face assignments); components and assemblies \
          are not supported yet",
     ),
@@ -169,7 +169,7 @@ fn export_script(s: &mut Session, p: &Value) -> Result<Value> {
             "design": s.doc.name,
             "format": solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT),
             "version": env!("CARGO_PKG_VERSION"),
-            "replay": "solidcraft-cli eval script.json (timeline.add steps need a build that reads this design format)",
+            "replay": "freehold-solid-cli eval script.json (timeline.add steps need a build that reads this design format)",
         },
         "commands": commands,
     });

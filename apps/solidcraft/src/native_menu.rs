@@ -20,7 +20,7 @@ pub struct NativeMenu {
 impl NativeMenu {
     pub fn new(app: &SolveApp, ctx: &egui::Context) -> muda::Result<Self> {
         let menu = Menu::new();
-        let application = Submenu::new("SolidCraft", true);
+        let application = Submenu::new("Freehold Solid", true);
         let file = Submenu::new(app.tr("ui.file"), true);
         let edit = Submenu::new(app.tr_label("Edit"), true);
         let recent = Submenu::new(app.tr("ui.open_recent"), true);
@@ -35,8 +35,8 @@ impl NativeMenu {
             Ok(())
         };
         application.append(&PredefinedMenuItem::about(
-            Some("About SolidCraft"),
-            Some(AboutMetadata { name: Some("SolidCraft".into()), version: Some(env!("CARGO_PKG_VERSION").into()), ..Default::default() }),
+            Some("About Freehold Solid"),
+            Some(AboutMetadata { name: Some("Freehold Solid".into()), version: Some(env!("CARGO_PKG_VERSION").into()), ..Default::default() }),
         ))?;
         application.append(&PredefinedMenuItem::separator())?;
         add(
@@ -50,12 +50,12 @@ impl NativeMenu {
         application.append(&PredefinedMenuItem::services(None))?;
         application.append(&PredefinedMenuItem::separator())?;
         application.append_items(&[
-            &PredefinedMenuItem::hide(Some("Hide SolidCraft")),
+            &PredefinedMenuItem::hide(Some("Hide Freehold Solid")),
             &PredefinedMenuItem::hide_others(None),
             &PredefinedMenuItem::show_all(None),
             &PredefinedMenuItem::separator(),
         ])?;
-        add(&application, &format!("{} SolidCraft", app.tr("ui.quit")), FileAction::Quit, Some(Accelerator::new(Modifiers::META, Code::KeyQ)))?;
+        add(&application, &format!("{} Freehold Solid", app.tr("ui.quit")), FileAction::Quit, Some(Accelerator::new(Modifiers::META, Code::KeyQ)))?;
         add(&file, app.tr("ui.new_design"), FileAction::New, Some(Accelerator::new(Modifiers::META, Code::KeyN)))?;
         add(&file, &format!("{}\u{2026}", app.tr("ui.open")), FileAction::Open, Some(Accelerator::new(Modifiers::META, Code::KeyO)))?;
         file.append(&recent)?;
@@ -101,12 +101,11 @@ impl NativeMenu {
         ])?;
         for (action, label) in [
             ("docs", "Documentation"),
-            ("updates", app.tr("update.check_for_updates")),
             ("shortcuts", "Keyboard Shortcuts"),
             ("messages", "Messages\u{2026}"),
             ("report", "Report an Issue\u{2026}"),
             ("crashes", "Crash Reports\u{2026}"),
-            ("install_cli", "Install solidcraft-cli command"),
+            ("install_cli", "Install freehold-solid-cli command"),
         ] {
             let item = MenuItem::new(app.tr_label(label), true, None);
             help.append(&item)?;
