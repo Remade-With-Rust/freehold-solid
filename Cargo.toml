@@ -110,8 +110,9 @@ rusty_jpeg = "0.4.7"
 png = { package = "rusty_png", version = "0.3.2" }
 # LZW for GIF animations (MIT OR Apache-2.0, pure Rust; already in the tree through image's tiff).
 weezl = "0.1.12"
-# rasterises the UI icon SVGs (BSD-3-Clause, pure Rust, builds for wasm)
-tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+# Icon rasterising (crates/ui-egui icon_svg): rusty_raster, the house pure-Rust rasteriser with
+# tiny-skia 0.12's API (Freehold Solid round). No default features.
+rusty_raster = { version = "0.1.6", default-features = false }
 # build scripts: reads the icon palette (MIT OR Apache-2.0)
 toml = "1"
 

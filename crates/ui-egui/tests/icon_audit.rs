@@ -540,25 +540,25 @@ fn audit_is_opt_in_drains_and_records_resolved_aliases() {
 fn offset_mode_artwork_review() {
     use solidcraft_ui_egui::theme::{ColorVision, Tokens};
     let names = ["offset", "offset_two_sides", "offset_symmetric", "sketch_chamfer", "sketch_chamfer_two_distances", "split_body"];
-    let mut sheet = tiny_skia::Pixmap::new(400, names.len() as u32 * 88).unwrap();
+    let mut sheet = rusty_raster::Pixmap::new(400, names.len() as u32 * 88).unwrap();
     for (row, name) in names.iter().enumerate() {
         let resolved = icon_svg::resolve(name);
         assert!(!resolved.placeholder, "{name}");
         for (column, dark) in [false, true].into_iter().enumerate() {
             let [r, g, b, _] = Tokens::themed(dark, ColorVision::Off).panel.to_array();
-            let mut background = tiny_skia::Paint::default();
+            let mut background = rusty_raster::Paint::default();
             background.set_color_rgba8(r, g, b, 255);
             sheet.fill_rect(
-                tiny_skia::Rect::from_xywh(column as f32 * 200.0, row as f32 * 88.0, 200.0, 88.0).unwrap(),
+                rusty_raster::Rect::from_xywh(column as f32 * 200.0, row as f32 * 88.0, 200.0, 88.0).unwrap(),
                 &background,
-                tiny_skia::Transform::identity(),
+                rusty_raster::Transform::identity(),
                 None,
             );
             let mut x = column as i32 * 200 + 8;
             for px in [64, 24, 16] {
                 let look = icon_svg::Look::themed(dark, resolved.accent, ColorVision::Off);
                 let pm = icon_svg::render(icon_svg::doc_for(resolved.master, px).unwrap(), look, px).unwrap();
-                sheet.draw_pixmap(x, row as i32 * 88 + 8, pm.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
+                sheet.draw_pixmap(x, row as i32 * 88 + 8, pm.as_ref(), &rusty_raster::PixmapPaint::default(), rusty_raster::Transform::identity(), None);
                 x += px as i32 + 16;
             }
         }

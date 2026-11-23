@@ -4,7 +4,7 @@
 //! The masters are a small, linted SVG subset (`tools/lint_icons.py`): absolute `M L C Q A Z`
 //! paths, circles, groups with a clip or opacity, masks and clip paths. They are embedded at build
 //! time together with `palette.toml` (every colour role in light and dark, and the accents) and
-//! `aliases.toml` (see `build.rs`), parsed once, and rasterised with tiny-skia into a texture per
+//! `aliases.toml` (see `build.rs`), parsed once, and rasterised with rusty_raster into a texture per
 //! (icon, accent, theme, pixel size). A master never carries a colour of its own: it names a
 //! palette role, which resolves to the theme's hex, or to the accent's hex for the `active-*`
 //! roles. GAP instead erases preceding artwork to transparency; it never paints a background.
@@ -16,7 +16,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use tiny_skia as sk;
+use rusty_raster as sk;
 
 include!(concat!(env!("OUT_DIR"), "/icon_data.rs"));
 
@@ -867,7 +867,7 @@ mod tests {
                     let doc = doc_for(resolved.master, 32).unwrap();
                     let before = render(doc, plain, 32).unwrap();
                     let after = render(doc, custom, 32).unwrap();
-                    assert!(before.pixels().iter().zip(after.pixels()).all(|(a, b)| a.alpha() == b.alpha()), "{} {name} alpha", file.id);
+                    assert!(before.pixels().zip(after.pixels()).all(|(a, b)| a.alpha() == b.alpha()), "{} {name} alpha", file.id);
                     for (variant, accent, role, light, dark) in ACCENT_VARIANTS {
                         let selected = match vision {
                             crate::theme::ColorVision::Off => "",
@@ -913,7 +913,7 @@ mod tests {
                         let doc = doc_for(resolved.master, px).unwrap();
                         let changed = render(doc, look, px).unwrap();
                         let original = render(doc, base, px).unwrap();
-                        assert!(changed.pixels().iter().zip(original.pixels()).all(|(a, b)| a.alpha() == b.alpha()), "{id}: silhouette at {px}px");
+                        assert!(changed.pixels().zip(original.pixels()).all(|(a, b)| a.alpha() == b.alpha()), "{id}: silhouette at {px}px");
                     }
                 }
             }
@@ -990,7 +990,7 @@ mod tests {
     }
 
     fn coverage(pm: &sk::Pixmap) -> usize {
-        pm.pixels().iter().filter(|p| p.alpha() > 0).count()
+        pm.pixels().filter(|p| p.alpha() > 0).count()
     }
 
     #[test]
@@ -1026,7 +1026,7 @@ mod tests {
         assert!(r.accent.is_some());
         assert_ne!(rgba(&light), rgba(&surface));
         // Same silhouette: the alpha channel is identical.
-        let alpha = |pm: &sk::Pixmap| pm.pixels().iter().map(|p| p.alpha()).collect::<Vec<_>>();
+        let alpha = |pm: &sk::Pixmap| pm.pixels().map(|p| p.alpha()).collect::<Vec<_>>();
         assert_eq!(alpha(&light), alpha(&surface));
     }
 
@@ -1073,7 +1073,7 @@ mod tests {
                         let normal = render(doc, look, px).unwrap();
                         let tinted = render_tinted(doc, look, px).unwrap();
                         assert!(
-                            normal.pixels().iter().zip(tinted.pixels()).all(|(a, b)| a.alpha() == b.alpha()),
+                            normal.pixels().zip(tinted.pixels()).all(|(a, b)| a.alpha() == b.alpha()),
                             "{id}/{px}: preserve contours, handle, slat cutouts and masks"
                         );
                         if id == "delete" && px == 64 {
