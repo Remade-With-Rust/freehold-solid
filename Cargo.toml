@@ -105,7 +105,7 @@ rusty_gif = { version = "0.1.3", default-features = false, features = ["std", "r
 rusty_webp = "0.1.3"
 # rusty_jpeg is jpeg-decoder + jpeg-encoder in one crate, (MIT OR Apache-2.0) AND IJG: NOTICE carries
 # the IJG acknowledgement. 0.4.7: decode at parity with zune-jpeg (Remade-With-Rust/remade_ffmpeg_rs#48).
-rusty_jpeg = "0.4.7"
+rusty_jpeg = "0.4.12"
 # render's streaming PNG writer and texture reader call the PNG codec directly, by this name.
 png = { package = "rusty_png", version = "0.3.2" }
 # LZW for GIF animations (MIT OR Apache-2.0, pure Rust; already in the tree through image's tiff).
